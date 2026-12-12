@@ -3,7 +3,7 @@
 /* Design tokens (light theme). */
 @theme inline {
   --font-sans:
-    "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    "Figtree Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --color-ink: var(--c-ink);
@@ -36,13 +36,13 @@
   --color-success: #3fa266;
   --color-warning: #d9822b;
 
-  /* Type steps 13/14/15/17/22px, scaled by 0.965: Inter's tall x-height reads
-     large at the nominal sizes. */
-  --text-x13: 12.5px;
-  --text-x14: 13.5px;
-  --text-x15: 14.5px;
-  --text-x17: 16.5px;
-  --text-x22: 21px;
+  /* Type steps. Figtree's x-height is compact, so the steps sit a little above
+     their names. */
+  --text-x13: 13px;
+  --text-x14: 14px;
+  --text-x15: 15px;
+  --text-x17: 17px;
+  --text-x22: 23px;
 
   --radius-agent: 12px;
   --radius-bubble: 20px;
@@ -95,10 +95,11 @@
   --c-border-2: #1c1c1c1f; /* 12% */
   --c-border-3: #1c1c1c14; /* 8% */
   --c-scrim: #00000080; /* 50% */
-  --c-accent: #1680f3;
-  --c-accent-hover: #126fd4;
-  --c-accent-soft: #1680f314;
-  --c-accent-ring: #1680f359;
+  /* Iris: the brand accent. */
+  --c-accent: #6a4df4;
+  --c-accent-hover: #5838e6;
+  --c-accent-soft: #6a4df414;
+  --c-accent-ring: #6a4df459;
   --c-shadow: 28 28 28;
   --a-shadow-control: 0.12;
   --a-shadow-inline-ambient: 0.078;
@@ -161,10 +162,10 @@
   --c-border-2: #f5f5f51a; /* 10% */
   --c-border-3: #f5f5f50f; /* 6% */
   --c-scrim: #000000b2; /* 70% */
-  --c-accent: #1784fb;
-  --c-accent-hover: #4d9bff;
-  --c-accent-soft: #1784fb1f;
-  --c-accent-ring: #1784fb66;
+  --c-accent: #8b74ff;
+  --c-accent-hover: #a391ff;
+  --c-accent-soft: #8b74ff1f;
+  --c-accent-ring: #8b74ff66;
   --c-shadow: 0 0 0;
   --a-shadow-control: 0.32;
   --a-shadow-inline-ambient: 0.36;
@@ -196,7 +197,7 @@ body {
   font-synthesis: none;
   font-kerning: normal;
   text-rendering: optimizeLegibility;
-  font-feature-settings: "cv11", "ss01", "calt";
+  font-feature-settings: "calt";
 }
 
 input,
@@ -205,7 +206,7 @@ textarea,
   caret-color: var(--color-accent, currentColor);
 }
 ::selection {
-  background: color-mix(in oklab, var(--color-accent, #1680f3) 22%, transparent);
+  background: color-mix(in oklab, var(--color-accent, #6a4df4) 22%, transparent);
 }
 
 html,
@@ -880,7 +881,7 @@ a[href] {
   .island-card [data-anim] { animation-name: none !important; }
 }
 
-/* Point and Chat picker window: the page must not paint over the screen. */
+/* Summon picker window: the page must not paint over the screen. */
 html.picker-root,
 html.picker-root body,
 html.picker-root #root {

@@ -189,11 +189,18 @@ export function Composer({
       else editor?.commands.focus("end");
     };
     const dictate = () => setDictating((d) => !d);
+    // A suggestion fills the field and leaves the cursor at the end to edit.
+    const prefill = (e: Event) => {
+      const text = (e as CustomEvent<string>).detail;
+      editor?.chain().setContent(`<p>${text}</p>`, { emitUpdate: true }).focus("end").run();
+    };
     window.addEventListener("semibot:focus-composer", focus);
     window.addEventListener("semibot:dictate", dictate);
+    window.addEventListener("semibot:prefill", prefill);
     return () => {
       window.removeEventListener("semibot:focus-composer", focus);
       window.removeEventListener("semibot:dictate", dictate);
+      window.removeEventListener("semibot:prefill", prefill);
     };
   }, [editor]);
 

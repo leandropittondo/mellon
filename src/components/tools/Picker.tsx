@@ -141,7 +141,7 @@ export function Picker() {
       {/* Dim everything but the highlighted box. */}
       {box ? (
         <div
-          className="pointer-events-none absolute rounded-[6px] border-2 border-[#1680f3] bg-[#1680f3]/10 transition-[left,top,width,height] duration-75 ease-out"
+          className="pointer-events-none absolute rounded-[6px] border-2 border-accent bg-accent/10 transition-[left,top,width,height] duration-75 ease-out"
           style={{
             left: box.x,
             top: box.y,
@@ -152,7 +152,7 @@ export function Picker() {
         >
           {!drag && target?.label && (
             <span
-              className="absolute left-0 max-w-[360px] truncate rounded-[6px] bg-[#1680f3] px-2 py-0.5 text-[12px] leading-[18px] font-medium text-white"
+              className="absolute left-0 max-w-[360px] truncate rounded-[6px] bg-accent px-2 py-0.5 text-[12px] leading-[18px] font-medium text-white"
               style={
                 box.y > 26
                   ? { bottom: "calc(100% + 4px)" }

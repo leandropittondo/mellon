@@ -175,7 +175,7 @@ export function MessageRow({
         ) : isUser ? (
           m.content && (
             <div
-              className="max-w-[560px] rounded-bubble px-3 py-[7px] whitespace-pre-wrap"
+              className="max-w-[560px] rounded-bubble rounded-br-[6px] px-3.5 py-[7px] whitespace-pre-wrap"
               style={
                 // The neutral Bot's bubble is solid ink on light and a soft grey on dark.
                 bot.accent === "var(--c-ink)"
@@ -187,7 +187,7 @@ export function MessageRow({
             </div>
           )
         ) : (
-          <div className="prose-chat max-w-[560px] rounded-bubble bg-bubble px-3 py-2.5">
+          <div className="prose-chat min-w-0 max-w-[640px] py-[7px]">
             {m.pending && !m.content ? (
               <TypingDots />
             ) : (

@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "@fontsource-variable/inter/opsz.css";
-import "@fontsource-variable/inter/opsz-italic.css";
+import "@fontsource-variable/figtree/index.css";
+import "@fontsource-variable/figtree/wght-italic.css";
 import "katex/dist/katex.min.css";
 import "./index.css";
 import App from "./App";

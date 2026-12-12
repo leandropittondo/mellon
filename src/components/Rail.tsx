@@ -251,7 +251,7 @@ function RailItem({
           <motion.span
             layoutId="rail-active"
             transition={spring.snappy}
-            className="absolute inset-0 rounded-agent bg-active"
+            className="absolute inset-0 rounded-agent bg-accent-soft shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)]"
           />
         )}
         <span className="absolute inset-0 rounded-agent transition-colors duration-[var(--duration-fast)] group-hover:bg-hover" />
