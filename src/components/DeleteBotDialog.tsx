@@ -28,7 +28,9 @@ export function DeleteBotDialog({ onDeleted }: { onDeleted: (id: string) => void
             <Button className="flex-1" onClick={close}>
               Cancel
             </Button>
+            {/* Focused first, so Return confirms and Esc cancels. */}
             <Button
+              autoFocus
               variant="danger"
               className="flex-1"
               onClick={() => {

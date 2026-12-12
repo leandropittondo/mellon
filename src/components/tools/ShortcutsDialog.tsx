@@ -10,7 +10,7 @@ export function ShortcutsDialog() {
     [
       "General",
       [
-        ["New Bot", ["⌘", "N"]],
+        ["New chat", ["⌘", "N"]],
         ["Settings", ["⌘", ","]],
         ["Summon", ["⌥", "Space"]],
         ["Keyboard shortcuts", ["⌘", "/"]],
@@ -19,11 +19,13 @@ export function ShortcutsDialog() {
     [
       "Bots",
       [
-        ["Previous Bot", ["⌥", "↑"]],
-        ["Next Bot", ["⌥", "↓"]],
+        ["Next or previous Bot on home", ["Tab", "←", "→"]],
+        ["Previous or next Bot", ["⌥", "↑", "↓"]],
         ["Go to Bot 1 to 9", ["⌘", "1-9"]],
-        ["Back", ["⌘", "["]],
-        ["Forward", ["⌘", "]"]],
+        ["Back or forward", ["⌘", "[", "]"]],
+        ["Customize Bot", ["⌘", "I"]],
+        ["New Bot", ["⇧", "⌘", "N"]],
+        ["Delete Bot", ["⌫"]],
       ],
     ],
     [

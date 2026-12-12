@@ -18,7 +18,7 @@ import { DeleteBotDialog } from "./components/DeleteBotDialog";
 import { Home } from "./components/Home";
 import { Header } from "./components/Header";
 import { Transcript } from "./components/Transcript";
-import { Composer } from "./components/Composer";
+import { Composer, composerEdit } from "./components/Composer";
 import { DetailsPanel } from "./components/DetailsPanel";
 import { ToastProvider } from "./components/ui/Toast";
 import { getMascot, setMascot, useMascotWhile } from "./lib/mascot";
@@ -85,8 +85,7 @@ export default function App() {
     }
     setActiveId(id);
   }, []);
-  const keys = useRef({ bots, activeId, busy });
-  keys.current = { bots, activeId, busy };
+  const keys = useRef({ bots, activeId, busy, home: true });
 
   // Coming back to a Bot that was waiting (or to the window) answers its alert.
   useEffect(() => {
@@ -102,9 +101,20 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const { bots, activeId, busy } = keys.current;
+      const { bots, activeId, busy, home } = keys.current;
       const mod = e.metaKey || e.ctrlKey;
       const done = () => e.preventDefault();
+      const overlay = !!document.querySelector('[role="dialog"], [role="menu"]');
+      // Keys that act on the selected Bot only when you are not typing: the
+      // composer is focused (or nothing is) and has been empty for a moment.
+      const target = e.target as HTMLElement;
+      const inComposer = !!target.closest?.(".ProseMirror");
+      const idle =
+        !overlay &&
+        (inComposer || target === document.body) &&
+        composerEdit.empty &&
+        Date.now() - composerEdit.at > 500;
+      const deletable = activeId !== bots[0].id;
       const step = (by: number) => {
         const i = bots.findIndex((b) => b.id === activeId);
         select(bots[(i + by + bots.length) % bots.length].id);
@@ -116,7 +126,20 @@ export default function App() {
         t.at = next;
         if (bots.some((b) => b.id === t.ids[next])) setActiveId(t.ids[next]);
       };
-      if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      if (home && idle && !mod && !e.altKey && e.key === "Tab") {
+        done();
+        step(e.shiftKey ? -1 : 1);
+        // The composer is rebuilt for the new Bot; keep typing where you were.
+        setTimeout(() => window.dispatchEvent(new Event("ownbot:focus-composer")), 0);
+      } else if (home && idle && !mod && !e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        done();
+        step(e.key === "ArrowLeft" ? -1 : 1);
+        // The composer is rebuilt for the new Bot; keep typing where you were.
+        setTimeout(() => window.dispatchEvent(new Event("ownbot:focus-composer")), 0);
+      } else if (idle && !e.repeat && deletable && ((!mod && (e.key === "Backspace" || e.key === "Delete")) || (mod && e.key === "Backspace"))) {
+        done();
+        ui.set({ deleteBotId: activeId });
+      } else if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
         done();
         step(e.key === "ArrowUp" ? -1 : 1);
       } else if (e.altKey && e.code === "Space" && prefs.get().summon) {
@@ -133,9 +156,16 @@ export default function App() {
       } else if (e.key === "/") {
         done();
         ui.set({ shortcutsOpen: true });
-      } else if (e.key.toLowerCase() === "n" && !e.shiftKey) {
+      } else if (e.key.toLowerCase() === "n" && e.shiftKey) {
         done();
         ui.set({ createBotOpen: true });
+      } else if (e.key.toLowerCase() === "n") {
+        done();
+        newChat();
+        window.dispatchEvent(new Event("ownbot:focus-composer"));
+      } else if (e.key.toLowerCase() === "i" && !e.shiftKey) {
+        done();
+        ui.set({ manageBotId: activeId });
       } else if (e.code === "BracketLeft" || e.code === "BracketRight") {
         done();
         walk(e.code === "BracketLeft" ? -1 : 1);
@@ -159,6 +189,7 @@ export default function App() {
   const chatId = open[activeId];
   const messages = chats.find((c) => c.id === chatId)?.messages ?? [];
   const home = messages.length === 0;
+  keys.current = { bots, activeId, busy, home };
   const botChats = chats.filter((c) => c.botId === activeId);
   // A Bot's preview is the last line of its most recent chat.
   const previews = Object.fromEntries(

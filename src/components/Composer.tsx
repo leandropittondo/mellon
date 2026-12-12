@@ -57,6 +57,10 @@ const PAD_TOP_COMPACT = (COMPACT_HEIGHT - LINE_HEIGHT) / 2;
 const PAD_START_COMPACT = 8 + 28 + 8;
 const PAD_END_COMPACT = 8 + 28 + 8 + 28 + 8;
 
+/** When the composer last changed and whether it is empty, for app shortcuts
+ * that only act on an empty composer (Tab to switch Bots, Delete). */
+export const composerEdit = { at: 0, empty: true };
+
 type Props = {
   bot: Bot;
   /** Rest mid-window on the home screen. */
@@ -209,6 +213,8 @@ export function Composer({
   }, [editor]);
 
   function sync(ed: Editor) {
+    composerEdit.at = Date.now();
+    composerEdit.empty = ed.isEmpty || !ed.getText().trim();
     setHasText(!ed.isEmpty && ed.getText().trim().length > 0);
     // Measure in the expanded width so wrapping decides expansion, not the compact width.
     const mirror = measureRef.current;

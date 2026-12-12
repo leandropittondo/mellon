@@ -33,7 +33,7 @@ export function AccountMenu() {
       <Menu.Root>
         <Menu.Trigger
           aria-label="Open account menu"
-          className="island flex size-9 items-center justify-center rounded-full bg-elevated text-x14 text-ink shadow-[var(--shadow-inline)] outline-none transition-colors duration-[var(--duration-fast)] hover:bg-elevated-hover data-[popup-open]:bg-elevated-hover"
+          className="island relative flex size-9 items-center justify-center rounded-full bg-elevated text-x14 text-ink shadow-[var(--shadow-inline)] outline-none transition-colors duration-[var(--duration-fast)] hover:bg-elevated-hover data-[popup-open]:bg-elevated-hover"
         >
           U
         </Menu.Trigger>

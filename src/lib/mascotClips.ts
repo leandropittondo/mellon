@@ -212,6 +212,14 @@ export const CLIPS: Record<string, Clip> = {
     pos: [k(0, [0, -0.04])],
     scl: [k(0, [1, 1]), k(1.8, [1.04, 0.96]), k(3.6, [1, 1])],
   },
+  // scared: leaning back and trembling, as when carried toward the bin
+  scared: {
+    dur: 0.24,
+    loop: true,
+    rot: [k(0, [-14, 0, -4]), k(0.06, [-14, 0, 4]), k(0.12, [-14, 0, -4]), k(0.18, [-14, 0, 4]), k(0.24, [-14, 0, -4])],
+    pos: [k(0, [0, 0.02]), k(0.12, [0, 0.035]), k(0.24, [0, 0.02])],
+    scl: [k(0, [0.97, 1.05]), k(0.24, [0.97, 1.05])],
+  },
   // waking: startled hop
   waking: {
     dur: 0.5,

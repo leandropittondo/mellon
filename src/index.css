@@ -578,6 +578,8 @@ a[href] {
 
 /* Floating header controls: hover adds a tint layer under the content. */
 .island {
+  /* Positioned so the hover layer below covers only this control. */
+  position: relative;
   isolation: isolate;
 }
 .island::before {

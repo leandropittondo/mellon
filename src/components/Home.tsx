@@ -123,14 +123,14 @@ function Crew({
             onDragStart={() => {
               moved.current = true;
               setDragging(b.id);
-              setMascot(b.id, "waking");
+              setMascot(b.id, "scared");
             }}
             onDrag={(_, info) => {
               const over = isOver(info.point.x - window.scrollX, info.point.y - window.scrollY);
               if (over !== overRef.current) {
                 overRef.current = over;
                 setOverBin(over);
-                setMascot(b.id, over ? "failed" : "waking");
+                setMascot(b.id, over ? "failed" : "scared");
               }
             }}
             onDragEnd={(_, info) => {

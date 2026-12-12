@@ -56,7 +56,9 @@ export function Header({
   const primary = bots[0];
   return (
     <header
-      className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center pr-3 pl-[84px]"
+      className="absolute inset-x-0 top-0 z-10 flex h-14 items-center pr-3 pl-[84px]"
+      // The empty bar is the title bar: it catches the mouse so the window can
+      // be dragged by it, and double-click zooms as in other Mac apps.
       data-tauri-drag-region
     >
       <AnimatePresence initial={false}>
