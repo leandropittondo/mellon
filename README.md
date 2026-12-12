@@ -19,3 +19,7 @@ pnpm tauri dev
 ## Status
 
 - Replies come from `fakeStream` in `src/lib/bots.ts` until model selection is wired.
+
+## License
+
+[AGPL-3.0](LICENSE).
