@@ -60,9 +60,9 @@ export function AvatarShape({
   // The engine owns pose and eyes after mount; these are only the first paint.
   const first = useRef(state).current;
   const paint = useRef(firstPaint(first, null)).current;
-  // The face glows in a light tint of the body on a screen dyed dark with it.
-  const eye = `color-mix(in oklab, ${color} 40%, white)`;
-  const screen = `color-mix(in oklab, ${color} 22%, #0c0b10)`;
+  // Screen and face colors come from the theme (.pod in index.css).
+  const eye = "var(--pod-eye)";
+  const screen = "var(--pod-screen)";
   const crown = CROWNS[((shape % CROWNS.length) + CROWNS.length) % CROWNS.length];
   return (
     <svg
@@ -72,7 +72,8 @@ export function AvatarShape({
       viewBox="0 0 32 32"
       aria-hidden
       data-state={first}
-      className="shrink-0 overflow-visible"
+      className="pod shrink-0 overflow-visible"
+      style={{ ["--pod" as string]: color }}
     >
       <g ref={all} transform={paint.all}>
         <g className="avatar-leaf" fill="var(--avatar-leaf)" color="var(--avatar-leaf)">

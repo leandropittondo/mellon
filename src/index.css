@@ -1101,3 +1101,14 @@ svg[data-state="sleeping"] .avatar-leaf {
 @media (prefers-reduced-motion: reduce) {
   .avatar-leaf { animation: none; }
 }
+
+/* The pod's screen: dark glass with a glowing face on dark, light glass with
+   an ink face on light. Both are tinted with the Bot's color. */
+.pod {
+  --pod-screen: color-mix(in oklab, var(--pod) 22%, #0c0b10);
+  --pod-eye: color-mix(in oklab, var(--pod) 40%, white);
+}
+[data-theme="light"] .pod {
+  --pod-screen: color-mix(in oklab, var(--pod) 14%, white);
+  --pod-eye: color-mix(in oklab, var(--pod) 45%, #0c0b10);
+}

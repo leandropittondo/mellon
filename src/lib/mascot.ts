@@ -104,9 +104,9 @@ const DOT = 0.01;
 
 // `r` defaults to `l` mirrored, so offsets and tilts point toward the nose.
 const FACES: Record<Expression, { l: Eye; r?: Eye }> = {
-  // Open eyes are round dots, as on a screen.
-  neutral: { l: cap(0.35, 3.7) },
-  happy: { l: [-1.35, 0.6, 0, -2.5, 1.35, 0.6, 2.6] },
+  // At rest the eyes smile: upturned arcs. Finished smiles wider.
+  neutral: { l: [-1.6, 0.9, 0, -2.1, 1.6, 0.9, 2.5] },
+  happy: { l: [-1.9, 1.2, 0, -3, 1.9, 1.2, 2.8] },
   surprised: { l: cap(0.6, 4.9) },
   sad: { l: [0.7, -0.75, 0, 0.5, -0.7, 1.75, 3] },
   sleepy: { l: [-1.5, 0.4, 0, 1.7, 1.5, 0.4, 1.5] },
@@ -205,7 +205,7 @@ export function firstPaint(state: MascotState, solid: SolidShape | null) {
 }
 
 // Faces with no open eye to close.
-const NO_BLINK = new Set<Expression>(["happy", "sad", "sleepy", "squinted", "confused", "dots", "dot", "wave", "bang", "none"]);
+const NO_BLINK = new Set<Expression>(["neutral", "happy", "sad", "sleepy", "squinted", "confused", "dots", "dot", "wave", "bang", "none"]);
 
 const MORPH_MS = 280;
 const BRIDGE_S = 0.35;
