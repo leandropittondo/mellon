@@ -1,0 +1,288 @@
+import { Menu } from "@base-ui/react/menu";
+import {
+  ArrowBendUpLeftIcon,
+  CopyIcon,
+  DotsThreeIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
+import { motion } from "motion/react";
+import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import rehypeKatex from "rehype-katex";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import {
+  preview,
+  type Attachment,
+  type Bot,
+  type Message,
+} from "../../lib/bots";
+import { messageEnter } from "../../lib/motion";
+import { TypingDots } from "../TypingDots";
+import { toast } from "../ui/Toast";
+import { AttachmentCard } from "./Attachments";
+import { ACTION_BTN, ReactionChips, ReactionPicker } from "./Reactions";
+
+export type MessageHandlers = {
+  onReact: (id: string, emoji: string) => void;
+  onReply: (m: Message) => void;
+  onEdit: (id: string, text: string) => void;
+  onDelete: (id: string) => void;
+  onOpenAttachment: (a: Attachment) => void;
+};
+
+// Hovering a message shows a toolbar beside the bubble, vertically
+// centered: react / reply / more for the bot, more / reply for the user.
+export function MessageRow({
+  m,
+  bot,
+  quoted,
+  ...h
+}: { m: Message; bot: Bot; quoted?: Message } & MessageHandlers) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const isUser = m.role === "user";
+  const open = menuOpen || pickerOpen;
+
+  const copy = (text: string, label = "Copied") => {
+    navigator.clipboard?.writeText(text);
+    toast(label);
+  };
+
+  const moreMenu = (
+    <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
+      <Menu.Trigger aria-label="Message actions" className={ACTION_BTN}>
+        <DotsThreeIcon size={18} weight="bold" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner
+          side="bottom"
+          align={isUser ? "end" : "start"}
+          sideOffset={6}
+          className="z-40"
+        >
+          <Menu.Popup className="popover flex min-w-[200px] flex-col gap-0.5 rounded-[16px] bg-elevated p-1.5 text-x14 leading-5 shadow-[var(--shadow-popover)] outline-none">
+            <Item
+              icon={<CopyIcon />}
+              label="Copy"
+              onClick={() => copy(m.content)}
+            />
+            {!isUser && (
+              <Item
+                icon={<CopyIcon />}
+                label="Copy as markdown"
+                onClick={() => copy(m.content, "Markdown copied")}
+              />
+            )}
+            {!isUser && (
+              <Item
+                icon={<CopyIcon />}
+                label="Copy request ID"
+                onClick={() => copy(m.id, "Request ID copied")}
+              />
+            )}
+            {isUser && (
+              <Item
+                icon={<PencilSimpleIcon />}
+                label="Edit"
+                onClick={() => setEditing(true)}
+              />
+            )}
+            {isUser && <div className="mx-2 my-1 h-px bg-border-3" />}
+            {isUser && (
+              <Item
+                icon={<TrashIcon />}
+                label="Delete"
+                danger
+                onClick={() => h.onDelete(m.id)}
+              />
+            )}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+
+  const actions = (
+    <div
+      className="msg-actions flex shrink-0 items-center gap-0.5 self-center"
+      data-open={open || undefined}
+    >
+      {!isUser && (
+        <ReactionPicker
+          side="right"
+          onPick={(e) => h.onReact(m.id, e)}
+          onOpenChange={setPickerOpen}
+        />
+      )}
+      {isUser && moreMenu}
+      <button
+        aria-label="Reply"
+        onClick={() => h.onReply(m)}
+        className={ACTION_BTN}
+      >
+        <ArrowBendUpLeftIcon
+          size={16}
+          className={isUser ? "-scale-x-100" : ""}
+        />
+      </button>
+      {!isUser && moreMenu}
+    </div>
+  );
+
+  return (
+    <motion.div
+      {...messageEnter}
+      className={`msg-row flex flex-col ${isUser ? "items-end" : "items-start"}`}
+    >
+      {quoted && (
+        <div
+          className={`mb-1 flex max-w-[480px] items-center gap-1.5 px-3 text-x13 text-ink-tertiary ${isUser ? "flex-row-reverse" : ""}`}
+        >
+          <ArrowBendUpLeftIcon size={12} className="shrink-0" />
+          <span className="truncate">
+            In reply to: {preview(quoted.content, 120)}
+          </span>
+        </div>
+      )}
+      {!!m.attachments?.length && (
+        <div
+          className={`mb-1.5 flex max-w-[560px] flex-wrap gap-1.5 ${isUser ? "justify-end" : ""}`}
+        >
+          {m.attachments.map((a) => (
+            <AttachmentCard
+              key={a.id}
+              a={a}
+              onOpen={() => h.onOpenAttachment(a)}
+            />
+          ))}
+        </div>
+      )}
+      <div
+        className={`flex max-w-full items-start gap-2 ${isUser ? "flex-row-reverse" : ""}`}
+      >
+        {editing ? (
+          <EditBubble
+            initial={m.content}
+            onCancel={() => setEditing(false)}
+            onSave={(t) => {
+              h.onEdit(m.id, t);
+              setEditing(false);
+            }}
+          />
+        ) : isUser ? (
+          m.content && (
+            <div
+              className="max-w-[560px] rounded-bubble px-3 py-[7px] whitespace-pre-wrap"
+              style={
+                // The neutral Bot's bubble is solid ink on light and a soft grey on dark.
+                bot.accent === "var(--c-ink)"
+                  ? { background: "var(--c-bubble-user)", color: "var(--c-bubble-user-text)" }
+                  : { background: bot.accent, color: bot.accentText }
+              }
+            >
+              {m.content}
+            </div>
+          )
+        ) : (
+          <div className="prose-chat max-w-[560px] rounded-bubble bg-bubble px-3 py-2.5">
+            {m.pending && !m.content ? (
+              <TypingDots />
+            ) : (
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm, remarkMath]}
+                rehypePlugins={[rehypeKatex]}
+              >
+                {m.content}
+              </ReactMarkdown>
+            )}
+          </div>
+        )}
+        {!m.pending && !editing && actions}
+      </div>
+      <div
+        className={`flex items-center gap-2 ${isUser ? "flex-row-reverse" : ""}`}
+      >
+        <ReactionChips
+          reactions={m.reactions ?? []}
+          onToggle={(e) => h.onReact(m.id, e)}
+        />
+        {m.editedAt && (
+          <span className="mt-1 px-1 text-x13 text-ink-quaternary">Edited</span>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+function Item({
+  icon,
+  label,
+  onClick,
+  danger,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <Menu.Item
+      onClick={onClick}
+      className={`flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 outline-none data-[highlighted]:bg-hover [&_svg]:size-3.5 ${danger ? "text-danger" : "text-ink [&_svg]:text-icon-secondary"}`}
+    >
+      {icon}
+      {label}
+    </Menu.Item>
+  );
+}
+
+function EditBubble({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  onSave: (t: string) => void;
+  onCancel: () => void;
+}) {
+  const [v, setV] = useState(initial);
+  return (
+    <div
+      className="bubble-in flex w-[min(560px,100%)] flex-col gap-2 rounded-[18px] bg-elevated p-2.5 shadow-[var(--shadow-composer)]"
+      style={{ ["--origin" as string]: "right" }}
+    >
+      <textarea
+        autoFocus
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            if (v.trim()) onSave(v.trim());
+          }
+          if (e.key === "Escape") onCancel();
+        }}
+        rows={Math.min(8, v.split("\n").length + 1)}
+        className="selectable w-full resize-none bg-transparent px-1 text-x14 leading-5 text-ink outline-none"
+      />
+      <div className="flex justify-end gap-1.5">
+        <button
+          onClick={onCancel}
+          className="h-7 rounded-full bg-secondary px-3 text-x13 font-medium transition-colors hover:bg-secondary-hover"
+        >
+          Cancel
+        </button>
+        <button
+          disabled={!v.trim()}
+          onClick={() => onSave(v.trim())}
+          className="h-7 rounded-full bg-ink px-3 text-x13 font-medium text-on-ink transition-colors hover:bg-ink-hover disabled:opacity-40"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  );
+}
