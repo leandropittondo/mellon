@@ -15,6 +15,7 @@ import { initialBotFromUrl } from "./lib/windows";
 import { SettingsDialog } from "./components/settings/SettingsDialog";
 import { CreateBotDialog } from "./components/CreateBotDialog";
 import { DeleteBotDialog } from "./components/DeleteBotDialog";
+import { toast } from "./components/ui/Toast";
 import { Home } from "./components/Home";
 import { Header } from "./components/Header";
 import { Transcript } from "./components/Transcript";
@@ -111,10 +112,10 @@ export default function App() {
       const inComposer = !!target.closest?.(".ProseMirror");
       const idle =
         !overlay &&
-        (inComposer || target === document.body) &&
+        (inComposer || target === document.body || !!target.closest?.("[data-crew]")) &&
         composerEdit.empty &&
         Date.now() - composerEdit.at > 500;
-      const deletable = activeId !== bots[0].id;
+      const primary = activeId === bots[0].id;
       const step = (by: number) => {
         const i = bots.findIndex((b) => b.id === activeId);
         select(bots[(i + by + bots.length) % bots.length].id);
@@ -136,9 +137,14 @@ export default function App() {
         step(e.key === "ArrowLeft" ? -1 : 1);
         // The composer is rebuilt for the new Bot; keep typing where you were.
         setTimeout(() => window.dispatchEvent(new Event("ownbot:focus-composer")), 0);
-      } else if (idle && !e.repeat && deletable && ((!mod && (e.key === "Backspace" || e.key === "Delete")) || (mod && e.key === "Backspace"))) {
+      } else if (idle && !e.repeat && ((!mod && (e.key === "Backspace" || e.key === "Delete")) || (mod && e.key === "Backspace"))) {
         done();
-        ui.set({ deleteBotId: activeId });
+        if (!primary) ui.set({ deleteBotId: activeId });
+        else {
+          // Say why nothing happened instead of ignoring the key.
+          setMascot(activeId, "blocked", 1400);
+          toast(`${bots[0].name} is your main Bot and can't be deleted`);
+        }
       } else if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
         done();
         step(e.key === "ArrowUp" ? -1 : 1);

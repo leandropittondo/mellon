@@ -103,7 +103,7 @@ function Crew({
     return !!r && x > r.left - 16 && x < r.right + 16 && y > r.top - 16 && y < r.bottom + 16;
   };
   return (
-    <div className="relative flex flex-col items-center">
+    <div data-crew className="relative flex flex-col items-center">
     <div className="flex flex-wrap items-start justify-center gap-1">
       {bots.map((b) => {
         const active = b.id === activeId;
