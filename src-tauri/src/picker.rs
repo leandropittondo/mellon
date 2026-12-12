@@ -1,4 +1,4 @@
-//! Point and Chat screen picking: what is under the cursor (an accessibility
+//! Summon screen picking: what is under the cursor (an accessibility
 //! element when allowed, else the window) and a capture of a screen region.
 //! Coordinates are global screen points with the origin at the top-left of the
 //! main display, the space both CGWindowList and Accessibility use.

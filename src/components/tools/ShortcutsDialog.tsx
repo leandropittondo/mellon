@@ -12,7 +12,7 @@ export function ShortcutsDialog() {
       [
         ["New Bot", ["⌘", "N"]],
         ["Settings", ["⌘", ","]],
-        ["Point and Chat", ["⌥", "Space"]],
+        ["Summon", ["⌥", "Space"]],
         ["Keyboard shortcuts", ["⌘", "/"]],
       ],
     ],

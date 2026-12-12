@@ -7,9 +7,9 @@ export const isPickerWindow = new URLSearchParams(location.search).has("picker")
 export type PickResult = { dataUrl: string; label: string } | null;
 
 /**
- * Point and Chat: hides the main window, covers the monitor under the cursor
+ * Summon: hides the main window, covers the monitor under the cursor
  * with a transparent picker window and, when something is picked, reopens
- * Point and Chat with the capture attached.
+ * Summon with the capture attached.
  */
 export async function startPick() {
   if (!isTauri) return;

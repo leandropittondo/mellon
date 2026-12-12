@@ -2,7 +2,7 @@ import { prefs, ui } from "./app";
 
 export const POINT_AND_CHAT_SHORTCUT = "Alt+Space";
 
-// System-wide ⌥Space: brings the main window forward and opens Point and Chat.
+// System-wide ⌥Space: brings the main window forward and opens Summon.
 // Only the main window registers it, and only while the setting is on.
 export async function initGlobalShortcut() {
   if (!("__TAURI_INTERNALS__" in window)) return;
@@ -27,14 +27,14 @@ export async function initGlobalShortcut() {
       }
     } catch (err) {
       // Another app may own the shortcut; the in-window ⌥Space still works.
-      console.warn("Point and Chat shortcut unavailable", err);
+      console.warn("Summon shortcut unavailable", err);
     }
   };
 
-  let enabled = prefs.get().pointAndChat;
+  let enabled = prefs.get().summon;
   await sync(enabled);
   prefs.subscribe(() => {
-    const next = prefs.get().pointAndChat;
+    const next = prefs.get().summon;
     if (next !== enabled) {
       enabled = next;
       sync(enabled);

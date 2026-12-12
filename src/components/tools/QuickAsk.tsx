@@ -8,7 +8,7 @@ import { useStore } from "../../lib/store";
 import { BotAvatar } from "../BotAvatar";
 import { Kbd } from "../ui/Controls";
 
-// Point and Chat: ⌥Space opens a Spotlight-style field for the active Bot.
+// Summon: ⌥Space opens a floating field for the active Bot.
 // "Point" covers the screen with the picker; the capture comes back attached.
 export function QuickAsk({
   open,
@@ -38,7 +38,7 @@ export function QuickAsk({
       <Base.Portal>
         <Base.Backdrop className="dialog-backdrop fixed inset-0 z-50 bg-black/20" />
         <Base.Popup className="dialog-popup fixed top-[22%] left-1/2 z-50 w-[min(600px,100vw-32px)] -translate-x-1/2 overflow-hidden rounded-[22px] bg-elevated shadow-[var(--shadow-modal)] outline-none">
-          <Base.Title className="sr-only">Point and Chat</Base.Title>
+          <Base.Title className="sr-only">Summon</Base.Title>
           {picked && (
             <div className="flex items-center gap-2.5 px-4 pt-3">
               <div className="chip-pop group relative">

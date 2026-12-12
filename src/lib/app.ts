@@ -20,7 +20,7 @@ export const prefs = createStore(
     spellcheck: true,
     cmdEnter: false,
     microphone: "default",
-    pointAndChat: true,
+    summon: true,
     openAtLogin: false,
     menuBar: true,
     autoUpdate: true,
@@ -65,7 +65,7 @@ export const ui = createStore({
   shortcutsOpen: false,
   teachOpen: false,
   quickAskOpen: false,
-  /** Screen capture picked for Point and Chat, waiting to be sent. */
+  /** Screen capture picked for Summon, waiting to be sent. */
   pickAttachment: null as import("./bots").Attachment | null,
 });
 

@@ -115,7 +115,7 @@ export default function App() {
       if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
         done();
         step(e.key === "ArrowUp" ? -1 : 1);
-      } else if (e.altKey && e.code === "Space" && prefs.get().pointAndChat) {
+      } else if (e.altKey && e.code === "Space" && prefs.get().summon) {
         done();
         ui.set({ quickAskOpen: true });
       } else if (e.key === "Escape" && busy && !e.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) {

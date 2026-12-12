@@ -140,10 +140,10 @@ export function GeneralPane() {
           </Row>
         </Card>
       </Section>
-      <Section title="Point and Chat">
+      <Section title="Summon">
         <Card>
           <Row label="Keyboard shortcut">
-            <Toggle k="pointAndChat" label="Point and Chat keyboard shortcut" />
+            <Toggle k="summon" label="Summon keyboard shortcut" />
           </Row>
           <Row label="Shortcut keys">
             <span className="flex h-8 items-center gap-1 rounded-full bg-secondary px-1.5">
