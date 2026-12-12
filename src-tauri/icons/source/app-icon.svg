@@ -1,15 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Temporary app icon: the ink ball mascot on a light tile, on the macOS icon grid (824 tile, 100 margin). -->
+  <!-- App icon: the pod mascot on an iris tile, on the macOS icon grid (824 tile, 100 margin). -->
   <defs>
     <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#e9e9ec"/>
+      <stop offset="0" stop-color="#7d66ff"/>
+      <stop offset="1" stop-color="#5636e0"/>
     </linearGradient>
-    <radialGradient id="ball" cx="0.38" cy="0.3" r="0.8">
-      <stop offset="0" stop-color="#3a3a3c"/>
-      <stop offset="0.55" stop-color="#1a1a1b"/>
-      <stop offset="1" stop-color="#0b0b0c"/>
-    </radialGradient>
+    <linearGradient id="pod" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e6e2f7"/>
+    </linearGradient>
     <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
       <feGaussianBlur in="SourceAlpha" stdDeviation="14"/>
       <feOffset dy="12"/>
@@ -19,15 +18,19 @@
     <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
       <feGaussianBlur stdDeviation="22"/>
     </filter>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="10"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tile)" filter="url(#drop)"/>
-  <rect x="100.5" y="100.5" width="823" height="823" rx="185.5" fill="none" stroke="#000" stroke-opacity="0.06"/>
-  <ellipse cx="512" cy="792" rx="190" ry="26" fill="#000" opacity="0.22" filter="url(#soft)"/>
-  <g transform="rotate(9 512 512)">
-    <circle cx="512" cy="512" r="272" fill="url(#ball)"/>
-    <g fill="#fff">
-      <rect x="494" y="380" width="60" height="128" rx="30"/>
-      <rect x="614" y="382" width="52" height="124" rx="26"/>
-    </g>
+  <ellipse cx="512" cy="800" rx="200" ry="26" fill="#1a0f5c" opacity="0.4" filter="url(#soft)"/>
+  <path d="M512 262c6-64 54-100 122-98-6 66-54 100-122 98z" fill="#4fd18b"/>
+  <path d="M512 262c-4-38-30-60-70-62 4 38 30 60 70 62z" fill="#3fb877"/>
+  <path transform="translate(159.2 132.4) scale(8.4)" d="M42 14c16 11 28 23 28 37a28 28 0 0 1-56 0c0-14 12-26 28-37z" fill="url(#pod)"/>
+  <rect x="356" y="482" width="312" height="164" rx="82" fill="#1b1638"/>
+  <g fill="#d9d0ff" filter="url(#glow)">
+    <circle cx="452" cy="564" r="31"/>
+    <circle cx="572" cy="564" r="31"/>
   </g>
 </svg>
