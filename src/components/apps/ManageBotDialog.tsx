@@ -43,7 +43,7 @@ export function ManageBotDialog() {
       className="max-h-[min(720px,100vh-32px)]"
     >
       {bot && (
-        <div className="flex min-h-0 flex-col overflow-y-auto pb-4">
+        <div className="flex min-h-0 flex-col overflow-y-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
             className="relative h-[132px] shrink-0"
             style={{
@@ -69,8 +69,9 @@ export function ManageBotDialog() {
           </div>
 
           <div className="px-6">
-            <div className="relative -mt-10 inline-flex [filter:drop-shadow(3px_0_0_var(--c-elevated))_drop-shadow(-3px_0_0_var(--c-elevated))_drop-shadow(0_3px_0_var(--c-elevated))_drop-shadow(0_-3px_0_var(--c-elevated))]">
-              <BotAvatar bot={bot} size={72} follow="always" />
+            {/* The mascot sits in a round badge cut out of the cover. */}
+            <div className="relative -mt-12 flex size-[92px] items-center justify-center rounded-full bg-elevated">
+              <BotAvatar bot={bot} size={70} follow="always" />
             </div>
             <input
               key={bot.id + "name"}

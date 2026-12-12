@@ -1,6 +1,8 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { GearSixIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useRef, useState } from "react";
+import { setMascot } from "../lib/mascot";
 import { botStore, ui } from "../lib/app";
 import type { Bot } from "../lib/bots";
 import { spring } from "../lib/motion";
@@ -88,7 +90,20 @@ function Crew({
   onSelect: (id: string) => void;
 }) {
   const unread = useStore(botStore, (s) => s.unread);
+  // Drag a Bot down to the bin to delete it. It looks surprised while carried
+  // and sad over the bin; dropping there asks before deleting.
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [overBin, setOverBin] = useState(false);
+  const bin = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  // Read on drop: a fast drag can end before the state above re-renders.
+  const overRef = useRef(false);
+  const isOver = (x: number, y: number) => {
+    const r = bin.current?.getBoundingClientRect();
+    return !!r && x > r.left - 16 && x < r.right + 16 && y > r.top - 16 && y < r.bottom + 16;
+  };
   return (
+    <div className="relative flex flex-col items-center">
     <div className="flex flex-wrap items-start justify-center gap-1">
       {bots.map((b) => {
         const active = b.id === activeId;
@@ -96,7 +111,38 @@ function Crew({
           <ContextMenu.Root key={b.id}>
           <ContextMenu.Trigger render={<span className="flex" />}>
           <motion.button
-            onClick={() => onSelect(b.id)}
+            onClick={() => {
+              if (moved.current) return;
+              onSelect(b.id);
+            }}
+            drag={b.id !== bots[0].id}
+            dragSnapToOrigin
+            dragElastic={0.6}
+            dragTransition={{ bounceStiffness: 420, bounceDamping: 26 }}
+            whileDrag={{ scale: overBin ? 0.8 : 1.14, rotate: overBin ? 8 : -5, zIndex: 30 }}
+            onDragStart={() => {
+              moved.current = true;
+              setDragging(b.id);
+              setMascot(b.id, "waking");
+            }}
+            onDrag={(_, info) => {
+              const over = isOver(info.point.x - window.scrollX, info.point.y - window.scrollY);
+              if (over !== overRef.current) {
+                overRef.current = over;
+                setOverBin(over);
+                setMascot(b.id, over ? "failed" : "waking");
+              }
+            }}
+            onDragEnd={(_, info) => {
+              const over = overRef.current || isOver(info.point.x - window.scrollX, info.point.y - window.scrollY);
+              if (over) ui.set({ deleteBotId: b.id });
+              overRef.current = false;
+              setMascot(b.id, "idle");
+              setDragging(null);
+              setOverBin(false);
+              // The click that ends a drag must not select the Bot.
+              setTimeout(() => (moved.current = false), 0);
+            }}
             whileTap={{ scale: 0.94 }}
             transition={spring.snappy}
             aria-pressed={active}
@@ -155,5 +201,39 @@ function Crew({
         <span className="relative text-x13">New</span>
       </motion.button>
     </div>
+      <AnimatePresence>
+        {dragging && (
+          <motion.div
+            ref={bin}
+            key="bin"
+            initial={{ opacity: 0, y: -8, scale: 0.6 }}
+            animate={{ opacity: 1, y: 0, scale: overBin ? 1.18 : 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.6, transition: { duration: 0.15 } }}
+            transition={spring.snappy}
+            className={`mt-5 flex size-12 items-center justify-center rounded-full transition-colors duration-150 ${overBin ? "bg-danger text-white" : "bg-secondary text-ink-tertiary"}`}
+          >
+            <Bin open={overBin} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// A bin whose lid tips open when a Bot hovers over it.
+function Bin({ open }: { open: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <motion.g
+        animate={{ rotate: open ? -28 : 0, y: open ? -1.5 : 0 }}
+        transition={{ type: "spring", stiffness: 500, damping: 18 }}
+        style={{ originX: "4px", originY: "6px" }}
+      >
+        <path d="M4 6h16" />
+        <path d="M9.5 6V4.5h5V6" />
+      </motion.g>
+      <path d="M6 8.5l1 11a1.5 1.5 0 0 0 1.5 1.4h7a1.5 1.5 0 0 0 1.5-1.4l1-11" />
+      <path d="M10 11.5v6M14 11.5v6" />
+    </svg>
   );
 }
