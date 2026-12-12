@@ -1,0 +1,300 @@
+import { useEffect, useRef, useState, useCallback } from "react";
+import { AnimatePresence } from "motion/react";
+import { fakeStream, type Attachment, type Message } from "./lib/bots";
+import { FileViewer } from "./components/chat/Attachments";
+import { DropZone } from "./components/chat/DropZone";
+import { VoiceChat } from "./components/chat/VoiceChat";
+import { QuickAsk } from "./components/tools/QuickAsk";
+import { ShortcutsDialog } from "./components/tools/ShortcutsDialog";
+import { TeachTask } from "./components/tools/TeachTask";
+import { ConnectAppsDialog } from "./components/apps/ConnectAppsDialog";
+import { ManageBotDialog } from "./components/apps/ManageBotDialog";
+import { botStore, openSettings, prefs, ui } from "./lib/app";
+import { useStore } from "./lib/store";
+import { initialBotFromUrl } from "./lib/windows";
+import { SettingsDialog } from "./components/settings/SettingsDialog";
+import { CreateBotDialog } from "./components/CreateBotDialog";
+import { Rail } from "./components/Rail";
+import { Header } from "./components/Header";
+import { Transcript } from "./components/Transcript";
+import { Composer } from "./components/Composer";
+import { DetailsPanel } from "./components/DetailsPanel";
+import { ToastProvider } from "./components/ui/Toast";
+import { getMascot, setMascot, useMascotWhile } from "./lib/mascot";
+
+export default function App() {
+  const allBots = useStore(botStore, (s) => s.bots);
+  const hidden = useStore(botStore, (s) => s.hidden);
+  const bots = allBots.filter((b) => !hidden.includes(b.id));
+  const [activeId, setActiveId] = useState(() => {
+    const id = initialBotFromUrl();
+    return id && allBots.some((b) => b.id === id) ? id : bots[0].id;
+  });
+  const [threads, setThreads] = useState<Record<string, Message[]>>({});
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [viewing, setViewing] = useState<Attachment | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const endVoice = useCallback(() => setVoiceOpen(false), []);
+  useMascotWhile(activeId, "listening", voiceOpen);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const bot = allBots.find((b) => b.id === activeId) ?? bots[0];
+
+  const accentPref = useStore(prefs, (s) => s.accent);
+  const quickAskOpen = useStore(ui, (s) => s.quickAskOpen);
+  useEffect(() => {
+    // "Bot color" accent: tint controls with the active bot unless it is the neutral ink bot.
+    const root = document.documentElement.style;
+    if (accentPref === "bot" && bot.accent.startsWith("#")) {
+      root.setProperty("--c-accent", bot.accent);
+      root.setProperty(
+        "--c-accent-hover",
+        `color-mix(in srgb, ${bot.accent} 85%, black)`,
+      );
+      root.setProperty(
+        "--c-accent-soft",
+        `color-mix(in srgb, ${bot.accent} 9%, transparent)`,
+      );
+      root.setProperty(
+        "--c-accent-ring",
+        `color-mix(in srgb, ${bot.accent} 35%, transparent)`,
+      );
+    } else {
+      [
+        "--c-accent",
+        "--c-accent-hover",
+        "--c-accent-soft",
+        "--c-accent-ring",
+      ].forEach((k) => root.removeProperty(k));
+    }
+  }, [accentPref, bot.accent]);
+
+  // Bots visited, for Command [ and Command ].
+  const trail = useRef({ ids: [activeId], at: 0 });
+  const select = useCallback((id: string) => {
+    const t = trail.current;
+    if (t.ids[t.at] !== id) {
+      t.ids = [...t.ids.slice(0, t.at + 1), id].slice(-50);
+      t.at = t.ids.length - 1;
+    }
+    setActiveId(id);
+  }, []);
+  const keys = useRef({ bots, activeId, busy });
+  keys.current = { bots, activeId, busy };
+
+  // Coming back to a Bot that was waiting (or to the window) answers its alert.
+  useEffect(() => {
+    const seen = () => {
+      if (!document.hasFocus() || getMascot(activeId) !== "alerting") return;
+      setMascot(activeId, "idle");
+      botStore.set((s) => ({ unread: s.unread.filter((x) => x !== activeId) }));
+    };
+    seen();
+    window.addEventListener("focus", seen);
+    return () => window.removeEventListener("focus", seen);
+  }, [activeId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const { bots, activeId, busy } = keys.current;
+      const mod = e.metaKey || e.ctrlKey;
+      const done = () => e.preventDefault();
+      const step = (by: number) => {
+        const i = bots.findIndex((b) => b.id === activeId);
+        select(bots[(i + by + bots.length) % bots.length].id);
+      };
+      const walk = (by: number) => {
+        const t = trail.current;
+        const next = t.at + by;
+        if (next < 0 || next >= t.ids.length) return;
+        t.at = next;
+        if (bots.some((b) => b.id === t.ids[next])) setActiveId(t.ids[next]);
+      };
+      if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        done();
+        step(e.key === "ArrowUp" ? -1 : 1);
+      } else if (e.altKey && e.code === "Space" && prefs.get().pointAndChat) {
+        done();
+        ui.set({ quickAskOpen: true });
+      } else if (e.key === "Escape" && busy && !e.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) {
+        // Outside the composer too, as long as nothing else is open to close.
+        abortRef.current?.abort();
+      } else if (!mod || e.altKey) {
+        return;
+      } else if (e.key === ",") {
+        done();
+        openSettings();
+      } else if (e.key === "/") {
+        done();
+        ui.set({ shortcutsOpen: true });
+      } else if (e.key.toLowerCase() === "n" && !e.shiftKey) {
+        done();
+        ui.set({ createBotOpen: true });
+      } else if (e.code === "BracketLeft" || e.code === "BracketRight") {
+        done();
+        walk(e.code === "BracketLeft" ? -1 : 1);
+      } else if (/^[1-9]$/.test(e.key) && !e.shiftKey) {
+        const target = bots[Number(e.key) - 1];
+        if (target) {
+          done();
+          select(target.id);
+        }
+      } else if (e.key.toLowerCase() === "d" && !e.shiftKey) {
+        done();
+        window.dispatchEvent(new Event("semibot:dictate"));
+      } else if (e.key.toLowerCase() === "l" && !e.shiftKey) {
+        done();
+        window.dispatchEvent(new Event("semibot:focus-composer"));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [select]);
+  const messages = threads[activeId] ?? [];
+  const previews = Object.fromEntries(
+    Object.entries(threads).map(([k, v]) => [k, v[v.length - 1]?.content]),
+  );
+
+  function update(botId: string, fn: (m: Message[]) => Message[]) {
+    setThreads((t) => ({ ...t, [botId]: fn(t[botId] ?? []) }));
+  }
+
+  const handlers = {
+    onReact: (id: string, emoji: string) =>
+      update(activeId, (ms) =>
+        ms.map((x) => {
+          if (x.id !== id) return x;
+          const r = x.reactions ?? [];
+          return {
+            ...x,
+            reactions: r.includes(emoji)
+              ? r.filter((e) => e !== emoji)
+              : [...r, emoji],
+          };
+        }),
+      ),
+    onReply: (m: Message) => setReplyTo(m),
+    onEdit: (id: string, text: string) =>
+      update(activeId, (ms) =>
+        ms.map((x) =>
+          x.id === id ? { ...x, content: text, editedAt: Date.now() } : x,
+        ),
+      ),
+    onDelete: (id: string) =>
+      update(activeId, (ms) => ms.filter((x) => x.id !== id)),
+    onOpenAttachment: setViewing,
+  };
+
+  async function send(text: string, attachments: Attachment[] = []) {
+    window.dispatchEvent(new Event("semibot:cheer"));
+    const botId = activeId;
+    const replyId = crypto.randomUUID();
+    const quoted = replyTo?.id;
+    setReplyTo(null);
+    update(botId, (m) => [
+      ...m,
+      {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: text,
+        attachments,
+        replyTo: quoted,
+      },
+      { id: replyId, role: "assistant", content: "", pending: true },
+    ]);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setBusy(true);
+    // The message leaves first; the Bot starts thinking once it has it.
+    setMascot(botId, "sending");
+    const sent = window.setTimeout(() => setMascot(botId, "thinking"), 450);
+    let outcome: "finished" | "failed" | "idle" = "finished";
+    let written = "";
+    try {
+      for await (const token of fakeStream(ctrl.signal)) {
+        clearTimeout(sent);
+        // Inside a code block the Bot is writing something out, not talking.
+        written += token;
+        const inCode = (written.match(/```/g)?.length ?? 0) % 2 === 1;
+        const doing = inCode ? "writing" : "streaming";
+        if (getMascot(botId) !== doing) setMascot(botId, doing);
+        update(botId, (m) =>
+          m.map((x) =>
+            x.id === replyId ? { ...x, content: x.content + token } : x,
+          ),
+        );
+      }
+    } catch (e) {
+      // Stopping is not a failure: the Bot just goes back to idle.
+      outcome = e instanceof DOMException && e.name === "AbortError" ? "idle" : "failed";
+    } finally {
+      clearTimeout(sent);
+      // A reply that lands while you are elsewhere waits for you: unread dot and an alert.
+      const away = botId !== keys.current.activeId || !document.hasFocus();
+      if (outcome === "finished" && away) {
+        botStore.set((s) => ({ unread: s.unread.includes(botId) ? s.unread : [...s.unread, botId] }));
+        setMascot(botId, "alerting");
+      } else setMascot(botId, outcome);
+      update(botId, (m) =>
+        m.map((x) =>
+          x.id === replyId
+            ? { ...x, pending: false, content: x.content || "Stopped." }
+            : x,
+        ),
+      );
+      setBusy(false);
+    }
+  }
+
+  return (
+    <ToastProvider>
+      <div className="flex h-full">
+        <Rail
+          bots={bots}
+          activeId={activeId}
+          onSelect={select}
+          previews={previews}
+        />
+        <main className="relative flex min-w-0 flex-1 bg-pane">
+          <DropZone botId={bot.id} botName={bot.name}>
+            <Header
+              bot={bot}
+              onToggleDetails={() => setDetailsOpen((o) => !o)}
+            >
+              <VoiceChat open={voiceOpen} bot={bot} onEnd={endVoice} />
+            </Header>
+            <Transcript bot={bot} messages={messages} {...handlers} />
+            <Composer
+              bot={bot}
+              busy={busy}
+              onSend={send}
+              onStop={() => abortRef.current?.abort()}
+              replyTo={replyTo}
+              onCancelReply={() => setReplyTo(null)}
+            onVoice={() => setVoiceOpen(true)}
+            />
+          </DropZone>
+          <AnimatePresence initial={false}>
+            {detailsOpen && (
+              <DetailsPanel
+                key="details"
+                bot={bot}
+                onClose={() => setDetailsOpen(false)}
+              />
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
+      <FileViewer a={viewing} onClose={() => setViewing(null)} />
+      <SettingsDialog />
+      <ManageBotDialog />
+      <ShortcutsDialog />
+      <TeachTask botName={bot.name} />
+      <QuickAsk open={quickAskOpen} onOpenChange={(o) => ui.set({ quickAskOpen: o })} bot={bot} onSend={(t, a) => send(t, a)} />
+      <ConnectAppsDialog />
+      <CreateBotDialog onCreated={select} />
+    </ToastProvider>
+  );
+}
