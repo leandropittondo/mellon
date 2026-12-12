@@ -22,4 +22,6 @@ pnpm tauri dev
 
 ## License
 
-[AGPL-3.0](LICENSE).
+Copyright (C) 2026 The Four Acres, LLC. Licensed under the [AGPL-3.0](LICENSE).
+
+Contributions are accepted under a Contributor License Agreement; see [CONTRIBUTING.md](CONTRIBUTING.md).
