@@ -1,4 +1,5 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { ContextMenu } from "@base-ui/react/context-menu";
+import { GearSixIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import { botStore, ui } from "../lib/app";
 import type { Bot } from "../lib/bots";
@@ -51,6 +52,15 @@ export function Home({
         >
           What should we work on?
         </motion.p>
+        <motion.button
+          {...enter(0.08)}
+          key={`custom-${bot.id}`}
+          onClick={() => ui.set({ manageBotId: bot.id })}
+          className="pointer-events-auto -mt-2 flex h-7 items-center gap-1.5 rounded-full px-3 text-x13 text-ink-tertiary transition-colors duration-[var(--duration-fast)] hover:bg-hover hover:text-ink"
+        >
+          <GearSixIcon size={13} />
+          {bot.description ? bot.description : `Customize ${bot.name}`}
+        </motion.button>
       </div>
       <motion.div
         {...enter(0.12)}
@@ -63,6 +73,10 @@ export function Home({
   );
 }
 
+const ITEM =
+  "flex h-8 cursor-default items-center gap-2.5 rounded-[10px] px-2 outline-none select-none data-[highlighted]:bg-hover";
+
+// Right-click a Bot to customize or delete it.
 // Your Bots under the composer: pick who you are talking to before you type.
 function Crew({
   bots,
@@ -79,8 +93,9 @@ function Crew({
       {bots.map((b) => {
         const active = b.id === activeId;
         return (
+          <ContextMenu.Root key={b.id}>
+          <ContextMenu.Trigger render={<span className="flex" />}>
           <motion.button
-            key={b.id}
             onClick={() => onSelect(b.id)}
             whileTap={{ scale: 0.94 }}
             transition={spring.snappy}
@@ -107,6 +122,24 @@ function Crew({
               {b.name}
             </span>
           </motion.button>
+          </ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner className="z-40">
+              <ContextMenu.Popup className="popover flex w-[200px] flex-col gap-0.5 rounded-[14px] bg-elevated p-[5px] text-x14 shadow-[var(--shadow-popover)] outline-none">
+                <ContextMenu.Item className={ITEM} onClick={() => ui.set({ manageBotId: b.id })}>
+                  <GearSixIcon size={15} className="text-ink-secondary" />
+                  Customize
+                </ContextMenu.Item>
+                {b.id !== bots[0].id && (
+                  <ContextMenu.Item className={`${ITEM} text-danger`} onClick={() => ui.set({ deleteBotId: b.id })}>
+                    <TrashIcon size={15} />
+                    Delete
+                  </ContextMenu.Item>
+                )}
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+          </ContextMenu.Root>
         );
       })}
       <motion.button

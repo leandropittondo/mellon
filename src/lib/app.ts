@@ -50,6 +50,8 @@ export const botStore = createStore(
     sections: [] as { id: string; name: string; botIds: string[] }[],
     /** App ids connected to the account. */
     connected: [] as string[],
+    /** Accounts signed in per app. */
+    accounts: [] as import("./bots").AppAccount[],
   },
   "ownbot:bots",
 );
@@ -62,6 +64,7 @@ export const ui = createStore({
   /** When set, Connect apps adds what you connect to this Bot. */
   connectForBot: null as string | null,
   manageBotId: null as string | null,
+  deleteBotId: null as string | null,
   shortcutsOpen: false,
   teachOpen: false,
   quickAskOpen: false,
@@ -75,6 +78,17 @@ export function openSettings(section: SettingsSection = "general") {
 
 export function addBot(bot: Bot) {
   botStore.set((s) => ({ bots: [...s.bots, bot] }));
+}
+
+/** Signs in one more account for an app (simulated) and returns it. */
+export function addAccount(appId: string, appName: string) {
+  const n = botStore.get().accounts.filter((a) => a.appId === appId).length + 1;
+  const account = { id: crypto.randomUUID(), appId, name: `${appName} ${n}` };
+  botStore.set((s) => ({
+    accounts: [...s.accounts, account],
+    connected: s.connected.includes(appId) ? s.connected : [...s.connected, appId],
+  }));
+  return account;
 }
 
 export function updateBot(id: string, patch: Partial<Bot>) {

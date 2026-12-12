@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { AnimatePresence } from "motion/react";
-import { fakeStream, type Attachment, type Message } from "./lib/bots";
+import { fakeStream, type Attachment, type Chat, type Message } from "./lib/bots";
 import { FileViewer } from "./components/chat/Attachments";
 import { DropZone } from "./components/chat/DropZone";
 import { VoiceChat } from "./components/chat/VoiceChat";
@@ -14,6 +14,7 @@ import { useStore } from "./lib/store";
 import { initialBotFromUrl } from "./lib/windows";
 import { SettingsDialog } from "./components/settings/SettingsDialog";
 import { CreateBotDialog } from "./components/CreateBotDialog";
+import { DeleteBotDialog } from "./components/DeleteBotDialog";
 import { Home } from "./components/Home";
 import { Header } from "./components/Header";
 import { Transcript } from "./components/Transcript";
@@ -30,7 +31,10 @@ export default function App() {
     const id = initialBotFromUrl();
     return id && allBots.some((b) => b.id === id) ? id : bots[0].id;
   });
-  const [threads, setThreads] = useState<Record<string, Message[]>>({});
+  // Every Bot keeps a list of chats; `open` says which one each Bot shows. A Bot
+  // with no open chat shows the home screen, and sending starts a new chat.
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [open, setOpen] = useState<Record<string, string | undefined>>({});
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -152,19 +156,34 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [select]);
-  const messages = threads[activeId] ?? [];
+  const chatId = open[activeId];
+  const messages = chats.find((c) => c.id === chatId)?.messages ?? [];
   const home = messages.length === 0;
+  const botChats = chats.filter((c) => c.botId === activeId);
+  // A Bot's preview is the last line of its most recent chat.
   const previews = Object.fromEntries(
-    Object.entries(threads).map(([k, v]) => [k, v[v.length - 1]?.content]),
+    bots.map((b) => {
+      const mine = chats.filter((c) => c.botId === b.id);
+      const msgs = mine[mine.length - 1]?.messages ?? [];
+      const last = msgs[msgs.length - 1];
+      return [b.id, last?.content];
+    }),
   );
 
-  function update(botId: string, fn: (m: Message[]) => Message[]) {
-    setThreads((t) => ({ ...t, [botId]: fn(t[botId] ?? []) }));
+  function update(id: string | undefined, fn: (m: Message[]) => Message[]) {
+    if (!id) return;
+    setChats((cs) => cs.map((c) => (c.id === id ? { ...c, messages: fn(c.messages) } : c)));
   }
+
+  const newChat = useCallback(() => {
+    setOpen((o) => ({ ...o, [keys.current.activeId]: undefined }));
+    setReplyTo(null);
+  }, []);
+  const openChat = (id: string) => setOpen((o) => ({ ...o, [activeId]: id }));
 
   const handlers = {
     onReact: (id: string, emoji: string) =>
-      update(activeId, (ms) =>
+      update(chatId, (ms) =>
         ms.map((x) => {
           if (x.id !== id) return x;
           const r = x.reactions ?? [];
@@ -178,13 +197,13 @@ export default function App() {
       ),
     onReply: (m: Message) => setReplyTo(m),
     onEdit: (id: string, text: string) =>
-      update(activeId, (ms) =>
+      update(chatId, (ms) =>
         ms.map((x) =>
           x.id === id ? { ...x, content: text, editedAt: Date.now() } : x,
         ),
       ),
     onDelete: (id: string) =>
-      update(activeId, (ms) => ms.filter((x) => x.id !== id)),
+      update(chatId, (ms) => ms.filter((x) => x.id !== id)),
     onOpenAttachment: setViewing,
   };
 
@@ -194,7 +213,15 @@ export default function App() {
     const replyId = crypto.randomUUID();
     const quoted = replyTo?.id;
     setReplyTo(null);
-    update(botId, (m) => [
+    // The first message of a new chat creates it, titled after that message.
+    let id = open[botId];
+    if (!id) {
+      id = crypto.randomUUID();
+      const chat: Chat = { id, botId, title: text.slice(0, 60) || "New chat", createdAt: Date.now(), messages: [] };
+      setChats((cs) => [...cs, chat]);
+      setOpen((o) => ({ ...o, [botId]: chat.id }));
+    }
+    update(id, (m) => [
       ...m,
       {
         id: crypto.randomUUID(),
@@ -221,7 +248,7 @@ export default function App() {
         const inCode = (written.match(/```/g)?.length ?? 0) % 2 === 1;
         const doing = inCode ? "writing" : "streaming";
         if (getMascot(botId) !== doing) setMascot(botId, doing);
-        update(botId, (m) =>
+        update(id, (m) =>
           m.map((x) =>
             x.id === replyId ? { ...x, content: x.content + token } : x,
           ),
@@ -238,7 +265,7 @@ export default function App() {
         botStore.set((s) => ({ unread: s.unread.includes(botId) ? s.unread : [...s.unread, botId] }));
         setMascot(botId, "alerting");
       } else setMascot(botId, outcome);
-      update(botId, (m) =>
+      update(id, (m) =>
         m.map((x) =>
           x.id === replyId
             ? { ...x, pending: false, content: x.content || "Stopped." }
@@ -259,6 +286,10 @@ export default function App() {
               bots={bots}
               home={home}
               previews={previews}
+              chats={botChats}
+              chatId={chatId}
+              onNewChat={newChat}
+              onOpenChat={openChat}
               onSelect={select}
               onToggleDetails={() => setDetailsOpen((o) => !o)}
             >
@@ -298,6 +329,10 @@ export default function App() {
       <QuickAsk open={quickAskOpen} onOpenChange={(o) => ui.set({ quickAskOpen: o })} bot={bot} onSend={(t, a) => send(t, a)} />
       <ConnectAppsDialog />
       <CreateBotDialog onCreated={select} />
+      <DeleteBotDialog onDeleted={(id) => {
+        setChats((cs) => cs.filter((c) => c.botId !== id));
+        if (id === activeId) select(bots[0].id);
+      }} />
     </ToastProvider>
   );
 }

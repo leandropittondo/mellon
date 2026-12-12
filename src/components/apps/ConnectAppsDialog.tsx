@@ -5,7 +5,7 @@ import {
 } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { botStore, ui, updateBot } from "../../lib/app";
+import { addAccount, botStore, ui, updateBot } from "../../lib/app";
 import {
   APP_CATEGORIES,
   APPS,
@@ -164,13 +164,14 @@ function useConnect(app: App, botId: string | null) {
     if (done || pending) return;
     setPending(true);
     setTimeout(() => {
-      botStore.set((s) => ({
-        connected: s.connected.includes(app.id)
-          ? s.connected
-          : [...s.connected, app.id],
-      }));
+      // The first connection signs in an account; adding to a Bot reuses it.
+      const accounts = botStore.get().accounts.filter((x) => x.appId === app.id);
+      const account = accounts[0] ?? addAccount(app.id, app.name);
       if (bot)
-        updateBot(bot.id, { connectors: [...(bot.connectors ?? []), app.id] });
+        updateBot(bot.id, {
+          connectors: [...(bot.connectors ?? []), app.id],
+          accountIds: [...(bot.accountIds ?? []), account.id],
+        });
       setPending(false);
       toast(
         bot ? `${app.name} added to ${bot.name}` : `${app.name} connected`,
@@ -182,6 +183,7 @@ function useConnect(app: App, botId: string | null) {
   function disconnect() {
     botStore.set((s) => ({
       connected: s.connected.filter((x) => x !== app.id),
+      accounts: s.accounts.filter((x) => x.appId !== app.id),
       bots: s.bots.map((b) => ({
         ...b,
         connectors: b.connectors?.filter((x) => x !== app.id),
