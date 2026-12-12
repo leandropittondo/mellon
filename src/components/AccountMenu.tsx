@@ -33,12 +33,12 @@ export function AccountMenu() {
       <Menu.Root>
         <Menu.Trigger
           aria-label="Open account menu"
-          className="flex size-11 items-center justify-center rounded-full bg-elevated text-x15 text-ink outline-none transition-colors duration-[var(--duration-fast)] hover:bg-elevated-hover data-[popup-open]:bg-elevated-hover"
+          className="island flex size-9 items-center justify-center rounded-full bg-elevated text-x14 text-ink shadow-[var(--shadow-inline)] outline-none transition-colors duration-[var(--duration-fast)] hover:bg-elevated-hover data-[popup-open]:bg-elevated-hover"
         >
           U
         </Menu.Trigger>
         <Menu.Portal>
-          <Menu.Positioner side="top" align="start" sideOffset={4}>
+          <Menu.Positioner side="bottom" align="end" sideOffset={6} className="z-40">
             <Menu.Popup className="popover flex w-[226px] flex-col gap-0.5 rounded-[16px] bg-elevated p-[5px] text-x14 leading-[20px] shadow-[var(--shadow-popover)] outline-none">
               <Row
                 icon={<GaugeIcon />}

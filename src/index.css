@@ -1112,3 +1112,11 @@ svg[data-state="sleeping"] .avatar-leaf {
   --pod-screen: color-mix(in oklab, var(--pod) 14%, white);
   --pod-eye: color-mix(in oklab, var(--pod) 45%, #0c0b10);
 }
+
+/* The composer's glide between its home spot and the bottom of the chat. */
+.composer-dock {
+  transition: bottom 0.55s var(--ease-drawer);
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-dock { transition: none; }
+}

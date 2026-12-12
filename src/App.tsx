@@ -14,7 +14,7 @@ import { useStore } from "./lib/store";
 import { initialBotFromUrl } from "./lib/windows";
 import { SettingsDialog } from "./components/settings/SettingsDialog";
 import { CreateBotDialog } from "./components/CreateBotDialog";
-import { Rail } from "./components/Rail";
+import { Home } from "./components/Home";
 import { Header } from "./components/Header";
 import { Transcript } from "./components/Transcript";
 import { Composer } from "./components/Composer";
@@ -153,6 +153,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [select]);
   const messages = threads[activeId] ?? [];
+  const home = messages.length === 0;
   const previews = Object.fromEntries(
     Object.entries(threads).map(([k, v]) => [k, v[v.length - 1]?.content]),
   );
@@ -251,29 +252,31 @@ export default function App() {
   return (
     <ToastProvider>
       <div className="flex h-full">
-        <Rail
-          bots={bots}
-          activeId={activeId}
-          onSelect={select}
-          previews={previews}
-        />
         <main className="relative flex min-w-0 flex-1 bg-pane">
           <DropZone botId={bot.id} botName={bot.name}>
             <Header
               bot={bot}
+              bots={bots}
+              home={home}
+              previews={previews}
+              onSelect={select}
               onToggleDetails={() => setDetailsOpen((o) => !o)}
             >
               <VoiceChat open={voiceOpen} bot={bot} onEnd={endVoice} />
             </Header>
             <Transcript bot={bot} messages={messages} {...handlers} />
+            <AnimatePresence>
+              {home && <Home bot={bot} bots={bots} onSelect={select} />}
+            </AnimatePresence>
             <Composer
               bot={bot}
+              home={home}
               busy={busy}
               onSend={send}
               onStop={() => abortRef.current?.abort()}
               replyTo={replyTo}
               onCancelReply={() => setReplyTo(null)}
-            onVoice={() => setVoiceOpen(true)}
+              onVoice={() => setVoiceOpen(true)}
             />
           </DropZone>
           <AnimatePresence initial={false}>

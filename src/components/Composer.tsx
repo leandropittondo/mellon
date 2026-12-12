@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { HOME_BOTTOM } from "./Home";
 import { AnimatePresence, motion } from "motion/react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { splitBlock } from "@tiptap/pm/commands";
@@ -58,6 +59,8 @@ const PAD_END_COMPACT = 8 + 28 + 8 + 28 + 8;
 
 type Props = {
   bot: Bot;
+  /** Rest mid-window on the home screen. */
+  home?: boolean;
   busy: boolean;
   onSend: (text: string, attachments: Attachment[]) => void;
   onStop: () => void;
@@ -80,6 +83,7 @@ function nextExpanded(
 
 export function Composer({
   bot,
+  home = false,
   busy,
   onSend,
   onStop,
@@ -243,7 +247,12 @@ export function Composer({
   const height = isExpanded ? 10 + topH + textHeight + 46 : COMPACT_HEIGHT;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-4">
+    // On the home screen the composer rests mid-window and glides down once
+    // the conversation starts.
+    <div
+      className="composer-dock pointer-events-none absolute inset-x-0 px-6 pb-4"
+      style={{ bottom: home ? HOME_BOTTOM : "0%" }}
+    >
       <div
         className="composer-frame pointer-events-auto relative mx-auto max-w-[768px]"
         data-snap={snapHeight ? "height" : undefined}
