@@ -498,8 +498,8 @@ export function useMascot(
           kick();
           react("happy", PERK_MS);
         };
-        window.addEventListener("semibot:cheer", cheer);
-        offs.push(() => window.removeEventListener("semibot:cheer", cheer));
+        window.addEventListener("ownbot:cheer", cheer);
+        offs.push(() => window.removeEventListener("ownbot:cheer", cheer));
 
         // Left alone, a large avatar does something small now and then.
         const doFidget = () => {
@@ -612,5 +612,5 @@ export function initMascotIdle() {
   }, 10_000);
 }
 
-// Dev console: __mascot("semi", "searching") to look at any state.
+// Dev console: __mascot("own", "searching") to look at any state.
 if (import.meta.env.DEV) Object.assign(window, { __mascot: setMascot });

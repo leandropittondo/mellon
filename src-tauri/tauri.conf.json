@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Semibot",
+  "productName": "Ownbot",
   "version": "0.1.0",
-  "identifier": "com.semibot.desktop",
+  "identifier": "com.ownbot.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Semibot",
+        "title": "Ownbot",
         "width": 1040,
         "height": 760,
         "minWidth": 720,

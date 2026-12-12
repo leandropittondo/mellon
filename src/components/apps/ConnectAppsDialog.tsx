@@ -106,7 +106,7 @@ export function ConnectAppsDialog({ nested = false }: { nested?: boolean }) {
               {matches.length === 0 && (
                 <div className="flex h-40 flex-col items-center justify-center gap-1 text-center">
                   <p className="m-0 text-x15 font-medium text-ink">
-                    Semibot couldn't find that app
+                    Ownbot couldn't find that app
                   </p>
                   <p className="m-0 text-x13 text-ink-tertiary">
                     Try another name or category
@@ -296,7 +296,7 @@ function AppDetail({
             ))}
           </div>
           <p className="m-0 mt-2 px-1 text-x13 text-ink-tertiary">
-            Semibot always asks before making changes. Disconnect at any time.
+            Ownbot always asks before making changes. Disconnect at any time.
           </p>
         </section>
         {connected && (

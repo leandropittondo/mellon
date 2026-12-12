@@ -71,7 +71,7 @@ function EmptyState({ bot }: { bot: Bot }) {
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.12 + i * 0.05, duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-            onClick={() => window.dispatchEvent(new CustomEvent("semibot:prefill", { detail: s }))}
+            onClick={() => window.dispatchEvent(new CustomEvent("ownbot:prefill", { detail: s }))}
             className="h-8 rounded-full border border-border-2 px-3.5 text-x14 text-ink-secondary transition-colors duration-[120ms] hover:border-accent/40 hover:bg-accent-soft hover:text-ink active:scale-[0.97]"
           >
             {s}

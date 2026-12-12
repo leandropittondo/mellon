@@ -32,7 +32,7 @@ pub async fn capture_region(x: f64, y: f64, w: f64, h: f64) -> Result<String, St
     if w < 1.0 || h < 1.0 {
         return Err("empty region".into());
     }
-    let path = std::env::temp_dir().join(format!("semibot-pick-{}.png", std::process::id()));
+    let path = std::env::temp_dir().join(format!("ownbot-pick-{}.png", std::process::id()));
     let status = std::process::Command::new("/usr/sbin/screencapture")
         .args([
             "-x",

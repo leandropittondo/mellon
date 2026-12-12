@@ -8,10 +8,10 @@ Include what you found, how to reproduce it and what an attacker could do with i
 
 ## Scope
 
-- This repository: the Semibot desktop app and its build and release files.
-- Official Semibot releases and the hosted Semibot service.
+- This repository: the Ownbot desktop app and its build and release files.
+- Official Ownbot releases and the hosted Ownbot service.
 
-Out of scope: vulnerabilities in third-party dependencies with no exploitable use in Semibot, and issues that need physical access to a machine the attacker already controls.
+Out of scope: vulnerabilities in third-party dependencies with no exploitable use in Ownbot, and issues that need physical access to a machine the attacker already controls.
 
 ## Supported versions
 

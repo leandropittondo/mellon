@@ -1,4 +1,4 @@
-# Semibot
+# Ownbot
 
 Desktop chat app. Tauri 2 + React 19 + Vite.
 

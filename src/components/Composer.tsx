@@ -115,8 +115,8 @@ export function Composer({
 
   useEffect(() => {
     const onFiles = (e: Event) => addFiles((e as CustomEvent<File[]>).detail);
-    window.addEventListener("semibot:files", onFiles);
-    return () => window.removeEventListener("semibot:files", onFiles);
+    window.addEventListener("ownbot:files", onFiles);
+    return () => window.removeEventListener("ownbot:files", onFiles);
   });
 
   useEffect(() => {
@@ -194,13 +194,13 @@ export function Composer({
       const text = (e as CustomEvent<string>).detail;
       editor?.chain().setContent(`<p>${text}</p>`, { emitUpdate: true }).focus("end").run();
     };
-    window.addEventListener("semibot:focus-composer", focus);
-    window.addEventListener("semibot:dictate", dictate);
-    window.addEventListener("semibot:prefill", prefill);
+    window.addEventListener("ownbot:focus-composer", focus);
+    window.addEventListener("ownbot:dictate", dictate);
+    window.addEventListener("ownbot:prefill", prefill);
     return () => {
-      window.removeEventListener("semibot:focus-composer", focus);
-      window.removeEventListener("semibot:dictate", dictate);
-      window.removeEventListener("semibot:prefill", prefill);
+      window.removeEventListener("ownbot:focus-composer", focus);
+      window.removeEventListener("ownbot:dictate", dictate);
+      window.removeEventListener("ownbot:prefill", prefill);
     };
   }, [editor]);
 

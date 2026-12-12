@@ -38,7 +38,7 @@ export const prefs = createStore(
     notificationSound: "tick",
     vault: [] as VaultItem[],
   },
-  "semibot:prefs",
+  "ownbot:prefs",
 );
 
 export const botStore = createStore(
@@ -51,7 +51,7 @@ export const botStore = createStore(
     /** App ids connected to the account. */
     connected: [] as string[],
   },
-  "semibot:bots",
+  "ownbot:bots",
 );
 
 export const ui = createStore({

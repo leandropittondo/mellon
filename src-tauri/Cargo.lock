@@ -2412,6 +2412,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ownbot"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "core-foundation",
+ "core-graphics",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-opener",
+]
+
+[[package]]
 name = "pango"
 version = "0.22.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2892,21 +2907,6 @@ dependencies = [
  "rustc-hash",
  "servo_arc",
  "smallvec",
-]
-
-[[package]]
-name = "semibot"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "core-foundation",
- "core-graphics",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-opener",
 ]
 
 [[package]]

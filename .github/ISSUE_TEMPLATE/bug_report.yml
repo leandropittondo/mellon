@@ -18,7 +18,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Semibot version and OS
+      label: Ownbot version and OS
       placeholder: 0.1.0 on macOS 26.2
     validations:
       required: true

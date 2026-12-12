@@ -52,7 +52,7 @@ export function ManageBotDialog() {
               <CoverButton
                 label="Share"
                 onClick={() => {
-                  navigator.clipboard?.writeText(`semibot://bot/${bot.id}`);
+                  navigator.clipboard?.writeText(`ownbot://bot/${bot.id}`);
                   toast("Link copied", {
                     description: "Only people you invite can open it",
                   });

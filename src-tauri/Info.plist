@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Semibot uses the microphone for dictation and voice chat.</string>
+  <string>Ownbot uses the microphone for dictation and voice chat.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Semibot turns your speech into text when you dictate.</string>
+  <string>Ownbot turns your speech into text when you dictate.</string>
 </dict>
 </plist>

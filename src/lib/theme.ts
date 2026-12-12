@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export type ThemePref = "system" | "light" | "dark";
 
-const KEY = "semibot:theme";
+const KEY = "ownbot:theme";
 const media = window.matchMedia("(prefers-color-scheme: dark)");
 const listeners = new Set<() => void>();
 

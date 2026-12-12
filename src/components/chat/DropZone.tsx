@@ -36,7 +36,7 @@ export function DropZone({
         depth.current = 0;
         setOver(false);
         window.dispatchEvent(
-          new CustomEvent("semibot:files", {
+          new CustomEvent("ownbot:files", {
             detail: Array.from(e.dataTransfer.files),
           }),
         );

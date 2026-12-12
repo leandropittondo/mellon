@@ -351,7 +351,7 @@ export function UsagePane() {
           </Row>
         </Card>
       </Section>
-      <Section title="Semibot usage">
+      <Section title="Ownbot usage">
         <Card className="p-4">
           <div className="flex items-start justify-between">
             <div>
@@ -379,7 +379,7 @@ export function UsagePane() {
           <div className="mt-3 flex gap-6 text-x13">
             <Legend
               color="bg-accent"
-              label={by === "source" ? "You" : "Semibot"}
+              label={by === "source" ? "You" : "Ownbot"}
               value="3%"
             />
             <Legend
@@ -557,7 +557,7 @@ export function PermissionsPane() {
         <Card>
           <Row
             label="Review mode"
-            hint="Semibot checks each action and asks when one needs your OK"
+            hint="Ownbot checks each action and asks when one needs your OK"
           >
             <Select
               label="Review mode"
@@ -591,7 +591,7 @@ export function PermissionsPane() {
       <Card>
         <Row
           label="App permissions"
-          hint="Semibot follows the approval settings you choose for each app's tools"
+          hint="Ownbot follows the approval settings you choose for each app's tools"
         >
           <Button>Open apps</Button>
         </Row>
@@ -683,8 +683,8 @@ export function PermissionsPane() {
         footer="We may store and use your data and interactions to improve our products and models. We take measures to protect your privacy throughout the process."
       >
         <Card>
-          <Row label="Improve Semibot and more">
-            <Toggle k="dataSharing" label="Improve Semibot" />
+          <Row label="Improve Ownbot and more">
+            <Toggle k="dataSharing" label="Improve Ownbot" />
           </Row>
         </Card>
       </Section>

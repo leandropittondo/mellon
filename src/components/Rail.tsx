@@ -367,7 +367,7 @@ function RailItem({
                 label="Hide from sidebar"
                 onClick={() => {
                   toggle("hidden");
-                  if (active) onSelect("semi");
+                  if (active) onSelect("own");
                   toast(`${bot.name} hidden`, {
                     action: { label: "Undo", onClick: () => toggle("hidden") },
                   });

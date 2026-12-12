@@ -143,10 +143,10 @@ export default function App() {
         }
       } else if (e.key.toLowerCase() === "d" && !e.shiftKey) {
         done();
-        window.dispatchEvent(new Event("semibot:dictate"));
+        window.dispatchEvent(new Event("ownbot:dictate"));
       } else if (e.key.toLowerCase() === "l" && !e.shiftKey) {
         done();
-        window.dispatchEvent(new Event("semibot:focus-composer"));
+        window.dispatchEvent(new Event("ownbot:focus-composer"));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -188,7 +188,7 @@ export default function App() {
   };
 
   async function send(text: string, attachments: Attachment[] = []) {
-    window.dispatchEvent(new Event("semibot:cheer"));
+    window.dispatchEvent(new Event("ownbot:cheer"));
     const botId = activeId;
     const replyId = crypto.randomUUID();
     const quoted = replyTo?.id;
