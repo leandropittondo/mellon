@@ -104,9 +104,10 @@ const DOT = 0.01;
 
 // `r` defaults to `l` mirrored, so offsets and tilts point toward the nose.
 const FACES: Record<Expression, { l: Eye; r?: Eye }> = {
-  neutral: { l: cap(1.75, 3.1) },
+  // Open eyes are round dots, as on a screen.
+  neutral: { l: cap(0.35, 3.7) },
   happy: { l: [-1.35, 0.6, 0, -2.5, 1.35, 0.6, 2.6] },
-  surprised: { l: cap(2.5, 4.4) },
+  surprised: { l: cap(0.6, 4.9) },
   sad: { l: [0.7, -0.75, 0, 0.5, -0.7, 1.75, 3] },
   sleepy: { l: [-1.5, 0.4, 0, 1.7, 1.5, 0.4, 1.5] },
   squinted: { l: [-1.4, 0, 0, 0, 1.4, 0, 2.9] },
@@ -126,9 +127,8 @@ const eyeOf = (x: Expression, side: Side) => (side === "l" ? FACES[x].l : (FACES
 const n = (v: number) => +v.toFixed(2);
 const pathOf = (e: Eye) => `M${n(e[0])} ${n(e[1])}Q${n(e[2])} ${n(e[3])} ${n(e[4])} ${n(e[5])}`;
 
-// The body is a real solid (see mascotSolids.ts). A ball stays a circle from
-// any side; every other shape is a stack of outlines at different depths, all
-// placed by the same rotation. The face sits on the front of the solid.
+// The engine can also turn a solid (see mascotSolids.ts): a stack of outlines at
+// different depths placed by one rotation. With no solid the face moves flat.
 type Side = "l" | "r";
 /** Half thickness of the body on the 32 grid, or null for the ball. */
 export type Depth = number | null;

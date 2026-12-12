@@ -1,6 +1,6 @@
+import type React from "react";
 import { useRef } from "react";
 import { avatarTone, type Bot } from "../lib/bots";
-import { SOLID_COUNT, solidOf } from "../lib/mascotSolids";
 import {
   firstPaint,
   useMascot,
@@ -9,8 +9,28 @@ import {
   type MascotState,
 } from "../lib/mascot";
 
-// Bodies are solids from mascotSolids.ts; index 0 is the ball.
-export const AVATAR_SHAPES = Array.from({ length: SOLID_COUNT }, (_, i) => i);
+// The body is a seed pod with a screen for a face. Bots differ by color and by
+// what grows from the pod's tip.
+const CROWNS: React.ReactNode[] = [
+  <path key="leaf" d="M16 4c.3-2.6 2.3-4 5-4-.3 2.6-2.3 4-5 4z" />,
+  <>
+    <path d="M16 4c.3-2.6 2.3-4 5-4-.3 2.6-2.3 4-5 4z" />
+    <path d="M16 4c-.3-2.6-2.3-4-5-4 .3 2.6 2.3 4 5 4z" />
+  </>,
+  <path key="curl" d="M16 4c0-2 1.5-3.4 3.3-2.8 1.4.5 1.1 2.3-.3 2.1" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />,
+  <>
+    <path d="M16 4V1.9" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+    <circle cx="16" cy="1.3" r="1.5" />
+  </>,
+  <>
+    <path d="M16 4c-1.2-1.5-1.2-3.4 0-4.8 1.2 1.4 1.2 3.3 0 4.8z" />
+    <path d="M16 4c.6-1.8 1.9-2.6 3.6-2.4-.5 1.6-1.8 2.4-3.6 2.4z" />
+    <path d="M16 4c-.6-1.8-1.9-2.6-3.6-2.4.5 1.6 1.8 2.4 3.6 2.4z" />
+  </>,
+  <path key="big" d="M16 4.2c-.5-3.2-3-4.9-6.4-4.8.4 3.2 2.9 5 6.4 4.8z" />,
+];
+
+export const AVATAR_SHAPES = CROWNS.map((_, i) => i);
 
 export function AvatarShape({
   shape,
@@ -29,7 +49,6 @@ export function AvatarShape({
   /** What the Bot is doing; picks the face and the body motion. */
   state?: MascotState;
 }) {
-  const solid = solidOf(shape);
   const svg = useRef<SVGSVGElement>(null);
   const all = useRef<SVGGElement>(null);
   const body = useRef<SVGGElement>(null);
@@ -37,11 +56,14 @@ export function AvatarShape({
   const lids = useRef<SVGGElement>(null);
   const left = useRef<SVGPathElement>(null);
   const right = useRef<SVGPathElement>(null);
-  useMascot({ svg, all, body, face, lids, left, right }, eyes ? follow : false, state, solid);
+  useMascot({ svg, all, body, face, lids, left, right }, eyes ? follow : false, state, null);
   // The engine owns pose and eyes after mount; these are only the first paint.
   const first = useRef(state).current;
-  const paint = useRef(firstPaint(first, solid)).current;
-  const eye = "var(--avatar-eye, #fff)";
+  const paint = useRef(firstPaint(first, null)).current;
+  // The face glows in a light tint of the body on a screen dyed dark with it.
+  const eye = `color-mix(in oklab, ${color} 40%, white)`;
+  const screen = `color-mix(in oklab, ${color} 22%, #0c0b10)`;
+  const crown = CROWNS[((shape % CROWNS.length) + CROWNS.length) % CROWNS.length];
   return (
     <svg
       ref={svg}
@@ -53,15 +75,20 @@ export function AvatarShape({
       className="shrink-0 overflow-visible"
     >
       <g ref={all} transform={paint.all}>
+        <g className="avatar-leaf" fill="var(--avatar-leaf)" color="var(--avatar-leaf)">
+          {crown}
+        </g>
         <g ref={body} fill={color}>
-          {solid ? (
-            solid.slices.map((d, i) => <path key={i} d={d} transform={paint.slices[i]} />)
-          ) : (
-            <circle cx="16" cy="16" r="14" />
-          )}
+          <path
+            transform="translate(-2.48 -2.66) scale(.44)"
+            d="M42 14c16 11 28 23 28 37a28 28 0 0 1-56 0c0-14 12-26 28-37z"
+          />
         </g>
         {eyes && (
           <>
+            <rect x="6.6" y="14.6" width="18.8" height="10.4" rx="5.2" fill={screen} />
+            {/* The face is drawn around (16, 14.9); it sits scaled on the screen. */}
+            <g transform="translate(16 19.8) scale(.72) translate(-16 -14.9)">
             <g ref={face}>
               {/* writing: a pencil laying down a line */}
               <g fill="none" stroke={eye} strokeLinecap="round">
@@ -97,6 +124,7 @@ export function AvatarShape({
                 <path ref={right} className="avatar-eye" {...paint.r.path} />
               </g>
             </g>
+            </g>
           </>
         )}
       </g>
@@ -116,10 +144,7 @@ export function BotAvatar({
   const state = useMascotState(bot.id);
   if (bot.shape !== undefined) {
     return (
-      <span
-        className="inline-flex shrink-0"
-        style={{ ["--avatar-eye" as string]: bot.accentText }}
-      >
+      <span className="inline-flex shrink-0">
         <AvatarShape shape={bot.shape} color={avatarTone(bot.accent)} size={size} follow={follow} state={state} />
       </span>
     );
