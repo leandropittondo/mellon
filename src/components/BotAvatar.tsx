@@ -17,7 +17,8 @@ const DROP = (
 );
 const ROUND = <circle cx="16" cy="19.8" r="12.3" />;
 // `base`: where the crown meets the body; it sways from there.
-const VARIANTS: { body: React.ReactNode; crown?: React.ReactNode; base?: number }[] = [
+// `still`: the crown doesn't sway (a hat, not a plant).
+const VARIANTS: { body: React.ReactNode; crown?: React.ReactNode; base?: number; still?: boolean }[] = [
   // Sprout: the seed pod with a leaf.
   { body: DROP, crown: <path d="M16 4c.3-2.6 2.3-4 5-4-.3 2.6-2.3 4-5 4z" /> },
   // Bloom: a round pod with a small flower.
@@ -76,6 +77,64 @@ const VARIANTS: { body: React.ReactNode; crown?: React.ReactNode; base?: number 
       </>
     ),
   },
+  // Bear: round with round ears.
+  {
+    body: (
+      <>
+        {ROUND}
+        <circle cx="7.2" cy="9.4" r="4.2" />
+        <circle cx="24.8" cy="9.4" r="4.2" />
+      </>
+    ),
+  },
+  // Ghost: a dome with a wavy hem.
+  {
+    body: <path d="M3.6 19.4a12.4 12.4 0 0 1 24.8 0v11.2l-3.1-2.1-3.1 2.1-3.1-2.1-3.1 2.1-3.1-2.1-3.1 2.1-3.1-2.1-3.1 2.1z" strokeLinejoin="round" stroke="currentColor" strokeWidth="1.2" />,
+  },
+  // Imp: round with two small horns.
+  {
+    body: (
+      <>
+        {ROUND}
+        <path d="M8.6 10.6c-2.6-1.9-3.4-4.6-2.6-7.6 1.6 1.9 3.6 3 6.2 3.6z" />
+        <path d="M23.4 10.6c2.6-1.9 3.4-4.6 2.6-7.6-1.6 1.9-3.6 3-6.2 3.6z" />
+      </>
+    ),
+  },
+  // Tuft: round with a little hair.
+  {
+    body: (
+      <>
+        {ROUND}
+        <path d="M16 8.2c-.4-2.4.2-4.4 1.8-6.2M13.2 8.8c-1-1.8-1.2-3.6-.6-5.4M18.8 8.8c1-1.4 2.4-2.2 4-2.4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </>
+    ),
+  },
+  // Twins: a soft square with two antennae.
+  {
+    body: <rect x="3.2" y="8.4" width="25.6" height="23.8" rx="9.5" />,
+    base: 8.6,
+    crown: (
+      <>
+        <path d="M11.4 8.6 9.6 4.2M20.6 8.6l1.8-4.4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+        <circle cx="9.2" cy="3.2" r="1.7" />
+        <circle cx="22.8" cy="3.2" r="1.7" />
+      </>
+    ),
+  },
+  // Cap: a round pod wearing a mushroom cap.
+  {
+    body: ROUND,
+    still: true,
+    crown: (
+      <>
+        <path d="M2.4 12.4C3.4 5.6 9 1.6 16 1.6s12.6 4 13.6 10.8c-4-1.6-8.6-2.4-13.6-2.4S6.4 10.8 2.4 12.4z" />
+        <circle cx="11" cy="6" r="1.3" fill="var(--pod-screen)" />
+        <circle cx="19.4" cy="4.6" r="1" fill="var(--pod-screen)" />
+        <circle cx="22.6" cy="8" r="1.1" fill="var(--pod-screen)" />
+      </>
+    ),
+  },
 ];
 
 export const AVATAR_SHAPES = VARIANTS.map((_, i) => i);
@@ -126,7 +185,7 @@ export function AvatarShape({
       <g ref={all} transform={paint.all}>
         {variant.crown && (
           <g
-            className="avatar-leaf"
+            className={variant.still ? undefined : "avatar-leaf"}
             fill="var(--avatar-leaf)"
             color="var(--avatar-leaf)"
             style={{ transformOrigin: `16px ${variant.base ?? 4}px` }}

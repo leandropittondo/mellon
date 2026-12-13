@@ -90,10 +90,15 @@ export function CreateBotDialog({
           Avatar
         </span>
         <div className="flex flex-col gap-3 rounded-xl bg-elevated p-3 shadow-[0_0_0_0.5px_var(--c-border-2)]">
+          {/* Scrolls sideways; the edges fade so more shapes read as "keep going". */}
           <div
-            className="grid grid-cols-6 justify-items-center gap-y-1"
+            className="-mx-3 flex snap-x snap-mandatory scroll-px-3 gap-1.5 overflow-x-auto px-3 [mask-image:linear-gradient(to_right,transparent,black_14px,black_calc(100%-14px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             role="radiogroup"
             aria-label="Shape"
+            onWheel={(e) => {
+              // A vertical mouse wheel scrolls the row too.
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+            }}
           >
             {AVATAR_SHAPES.map((_, i) => (
               <button
@@ -102,7 +107,10 @@ export function CreateBotDialog({
                 aria-checked={i === shape}
                 aria-label={`Shape ${i + 1}`}
                 onClick={() => setShape(i)}
-                className="flex size-11 items-center justify-center rounded-full transition-[background-color,transform] duration-[120ms] outline-none hover:bg-hover active:scale-95 aria-checked:bg-active"
+                ref={(el) => {
+                  if (el && i === shape) el.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }}
+                className="flex size-11 shrink-0 snap-start items-center justify-center rounded-full transition-[background-color,transform] duration-[120ms] outline-none hover:bg-hover active:scale-95 aria-checked:bg-active"
                 style={{ ["--avatar-eye" as string]: textOn(fill) }}
               >
                 <AvatarShape shape={i} color={avatarTone(fill)} size={30} />
