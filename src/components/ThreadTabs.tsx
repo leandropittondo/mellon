@@ -64,7 +64,7 @@ export function ThreadTabs({
   return (
     <div className="pointer-events-auto flex min-w-0 items-center gap-0.5">
       <div
-        className="flex min-w-0 items-center gap-0.5 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 items-center gap-1 overflow-x-auto pr-2.5 [mask-image:linear-gradient(to_right,black_calc(100%-10px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="tablist"
         aria-label={`${botName} threads`}
         onWheel={(e) => {
@@ -206,16 +206,18 @@ function Tab({
         if (el && active)
           el.scrollIntoView({ block: "nearest", inline: "nearest" });
       }}
-      className={`group relative flex h-8 max-w-[180px] shrink-0 cursor-default items-center rounded-full pr-1 pl-3 text-x14 outline-none select-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)] ${active ? "text-ink" : "text-ink-tertiary hover:text-ink-secondary"}`}
+      className={`group relative flex h-8 max-w-[180px] shrink-0 cursor-default items-center rounded-full pl-3 ${active ? "pr-1" : "pr-3"} text-x14 outline-none select-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)] ${active ? "text-ink" : "text-ink-tertiary hover:text-ink-secondary"}`}
     >
       {active && (
         <motion.span
           layoutId="thread-tab"
           transition={spring.snappy}
-          className="absolute inset-0 rounded-full bg-elevated shadow-[var(--shadow-inline)]"
+          className="absolute inset-0 rounded-full bg-active"
         />
       )}
-      <span className="absolute inset-0 rounded-full transition-colors duration-[var(--duration-fast)] group-hover:bg-hover" />
+      {!active && (
+        <span className="absolute inset-0 rounded-full transition-colors duration-[var(--duration-fast)] group-hover:bg-hover" />
+      )}
       {renaming ? (
         <input
           autoFocus
@@ -244,7 +246,7 @@ function Tab({
           e.stopPropagation();
           onClose();
         }}
-        className={`relative ml-1 flex size-5 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-opacity hover:bg-hover hover:text-ink ${active ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
+        className={`flex size-5 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-opacity hover:text-ink ${active ? "relative ml-1 opacity-100 hover:bg-hover" : "absolute right-1.5 bg-pane opacity-0 shadow-[0_0_0_0.5px_var(--c-border-2)] group-hover:opacity-100 focus-visible:opacity-100"}`}
       >
         <XIcon size={10} weight="bold" />
       </button>

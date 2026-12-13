@@ -160,7 +160,7 @@ export function BotRail({
         </div>
 
         <div className="px-3">
-          <label className="flex h-8 items-center gap-2 rounded-[10px] bg-hover px-2.5 text-ink-tertiary focus-within:text-ink-secondary">
+          <label className="flex h-8 items-center gap-2 rounded-[10px] bg-hover px-2.5 text-ink-tertiary transition-shadow duration-[var(--duration-fast)] focus-within:text-ink-secondary focus-within:shadow-[0_0_0_1.5px_var(--c-accent-ring)]">
             <MagnifyingGlassIcon size={14} />
             <input
               value={query}
@@ -221,7 +221,7 @@ export function BotRail({
                   setOver(null);
                   setDragging(null);
                 }}
-                className={`mb-1 rounded-[14px] transition-colors duration-[var(--duration-fast)] ${over === g.id ? "bg-accent-soft shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)]" : ""}`}
+                className={`mb-1 flex flex-col gap-0.5 rounded-[14px] transition-colors duration-[var(--duration-fast)] ${over === g.id ? "bg-accent-soft shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)]" : ""}`}
               >
                 {g.folder ? (
                   <FolderHeader
@@ -233,7 +233,7 @@ export function BotRail({
                     onRenameEnd={() => setRenaming(null)}
                   />
                 ) : (
-                  g.name && <div className="px-2 pt-2 pb-1 text-[12px] font-medium text-ink-tertiary">{g.name}</div>
+                  g.name && <div className="mt-1 flex h-7 items-center px-2 text-[12px] font-medium text-ink-tertiary">{g.name}</div>
                 )}
                 {!collapsed &&
                   g.list.map((b) => (
@@ -256,7 +256,7 @@ export function BotRail({
                     />
                   ))}
                 {!collapsed && g.folder && g.list.length === 0 && (
-                  <p className="m-0 px-2 pt-0.5 pb-2 pl-8 text-x13 text-ink-quaternary">Drag bots here</p>
+                  <p className="m-0 pt-0.5 pr-2 pb-2 pl-[26px] text-x13 text-ink-quaternary">Drag bots here</p>
                 )}
               </div>
             );
@@ -338,7 +338,9 @@ function Row({
             className="absolute inset-0 rounded-[12px] bg-active"
           />
         )}
-        <span className="absolute inset-0 rounded-[12px] transition-colors duration-[var(--duration-fast)] group-hover:bg-hover" />
+        {!active && (
+          <span className="absolute inset-0 rounded-[12px] transition-colors duration-[var(--duration-fast)] group-hover:bg-hover" />
+        )}
         <span className="relative shrink-0">
           <BotAvatar bot={bot} size={36} follow={false} />
           {unread && (
@@ -531,7 +533,7 @@ function FolderHeader({
 }) {
   if (renaming)
     return (
-      <div className="flex h-8 items-center gap-1.5 px-2 pt-1">
+      <div className="mt-1 flex h-7 items-center gap-1.5 px-2">
         <FolderIcon size={13} className="shrink-0 text-ink-tertiary" />
         <input
           autoFocus
@@ -563,7 +565,7 @@ function FolderHeader({
             onClick={() => updateFolder(folder.id, { collapsed: !folder.collapsed })}
             onDoubleClick={onRenameStart}
             aria-expanded={!collapsed}
-            className="group flex h-8 w-full items-center gap-1.5 rounded-[10px] px-2 pt-1 text-left text-[12px] font-medium text-ink-tertiary outline-none hover:text-ink-secondary focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)]"
+            className="group mt-1 flex h-7 w-full items-center gap-1.5 rounded-[8px] px-2 text-left text-[12px] font-medium text-ink-tertiary transition-colors duration-[var(--duration-fast)] outline-none hover:bg-hover hover:text-ink-secondary data-[popup-open]:bg-hover focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)]"
           />
         }
       >

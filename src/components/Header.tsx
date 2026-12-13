@@ -62,7 +62,7 @@ export function Header({
         </ToolButton>
       )}
       <AnimatePresence initial={false}>
-        {!home && !rail && (
+        {!rail && (!home || threads.threads.length > 0) && (
           <motion.div
             key="switcher"
             initial={{ opacity: 0, x: -6 }}
