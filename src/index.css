@@ -636,6 +636,12 @@ a[href] {
     transform var(--duration-slow) var(--ease-sharp);
 }
 .dialog-backdrop[data-starting-style],
+/* A closing dialog no longer catches clicks, so the next one lands at once. */
+.dialog-viewport:has(> .dialog-popup[data-ending-style]),
+.dialog-backdrop[data-ending-style],
+.dialog-popup[data-ending-style] {
+  pointer-events: none;
+}
 .dialog-backdrop[data-ending-style] {
   opacity: 0;
 }

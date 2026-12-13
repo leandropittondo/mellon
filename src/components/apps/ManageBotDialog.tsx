@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Menu } from "@base-ui/react/menu";
 import {
   CaretDownIcon,
@@ -18,7 +19,8 @@ import { Card, Section } from "../settings/parts";
 import { Dialog } from "../ui/Dialog";
 import { toast } from "../ui/Toast";
 import { AppTile } from "./AppTile";
-import { ConnectAppsDialog } from "./ConnectAppsDialog";
+import { Stack } from "../ui/Stack";
+import { ConnectAppsPanel } from "./ConnectAppsDialog";
 
 const CATEGORIES = [
   "Personal",
@@ -34,16 +36,36 @@ export function ManageBotDialog() {
   const id = useStore(ui, (s) => s.manageBotId);
   const bot = useStore(botStore, (s) => s.bots.find((b) => b.id === id));
   const coverColor = bot?.accent.startsWith("#") ? bot.accent : "var(--c-ink)";
+  // Adding an app slides this window over to the app list; back returns here.
+  const apps = useStore(ui, (s) => s.connectAppsOpen && !!id && s.connectForBot === id);
+  const back = () => ui.set({ connectAppsOpen: false, connectForBot: null });
+  // Settings unmount while the app list shows; come back where you were.
+  const scroll = useRef(0);
 
   return (
     <Dialog
       open={!!bot}
-      onOpenChange={(o) => !o && ui.set({ manageBotId: null })}
+      onOpenChange={(o) => {
+        if (o) return;
+        // Esc on the app list steps back instead of closing everything.
+        if (apps) back();
+        else ui.set({ manageBotId: null });
+      }}
       size="lg"
-      className="max-h-[min(720px,100vh-32px)]"
+      className="h-[min(720px,100vh-32px)]"
     >
       {bot && (
-        <div className="flex min-h-0 flex-col overflow-y-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <Stack depth={apps ? 1 : 0} pageKey={apps ? "apps" : "settings"}>
+        {apps ? (
+          <ConnectAppsPanel botId={bot.id} onBack={back} />
+        ) : (
+        <div
+          ref={(el) => {
+            if (el) el.scrollTop = scroll.current;
+          }}
+          onScroll={(e) => (scroll.current = e.currentTarget.scrollTop)}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           <div
             className="relative h-[132px] shrink-0"
             style={{
@@ -129,8 +151,9 @@ export function ManageBotDialog() {
             )}
           </div>
         </div>
+        )}
+        </Stack>
       )}
-      <ConnectAppsDialog nested />
     </Dialog>
   );
 }

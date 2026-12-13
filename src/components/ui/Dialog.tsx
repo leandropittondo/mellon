@@ -27,7 +27,7 @@ export function Dialog({
       {trigger && <Base.Trigger render={trigger as React.ReactElement} />}
       <Base.Portal>
         <Base.Backdrop className="dialog-backdrop fixed inset-0 z-50 bg-scrim" />
-        <Base.Viewport className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4">
+        <Base.Viewport className="dialog-viewport fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4">
           <Base.Popup
             className={`dialog-popup relative flex max-h-full flex-col overflow-hidden rounded-[20px] bg-elevated text-ink shadow-[var(--shadow-modal)] outline-none ${className}`}
             style={{ width: `min(${SIZES[size]}px, 100vw - 32px)` }}

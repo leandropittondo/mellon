@@ -20,11 +20,24 @@ import { Stack } from "../ui/Stack";
 import { toast } from "../ui/Toast";
 import { AppTile } from "./AppTile";
 
-// Rendered once globally (account-level) and once nested inside Manage, so
-// Escape on the nested copy closes only it.
-export function ConnectAppsDialog({ nested = false }: { nested?: boolean }) {
-  const forBot = useStore(ui, (s) => s.connectForBot);
-  const open = useStore(ui, (s) => s.connectAppsOpen) && !!forBot === nested;
+// The account-level window, opened from the header. For one Bot the same
+// panel opens inside its settings instead (see ManageBotDialog).
+export function ConnectAppsDialog() {
+  const open = useStore(ui, (s) => s.connectAppsOpen && !s.connectForBot);
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => ui.set({ connectAppsOpen: o })}
+      size="lg"
+      className="h-[min(640px,100vh-32px)]"
+    >
+      <ConnectAppsPanel botId={null} />
+    </Dialog>
+  );
+}
+
+/** Search, browse and connect apps, for the account or for one Bot. */
+export function ConnectAppsPanel({ botId: forBot, onBack }: { botId: string | null; onBack?: () => void }) {
   const bot = useStore(botStore, (s) => s.bots.find((b) => b.id === forBot));
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<AppCategory | null>(null);
@@ -48,19 +61,6 @@ export function ConnectAppsDialog({ nested = false }: { nested?: boolean }) {
       ];
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        ui.set({ connectAppsOpen: o });
-        if (!o) {
-          setQuery("");
-          setCategory(null);
-          setDetail(null);
-        }
-      }}
-      size="lg"
-      className="h-[min(640px,100vh-32px)]"
-    >
       <Stack depth={detail ? 1 : 0} pageKey={detail ? detail.id : "list"}>
         {detail ? (
           <AppDetail
@@ -72,6 +72,8 @@ export function ConnectAppsDialog({ nested = false }: { nested?: boolean }) {
           <>
             <DialogHeader
               title={bot ? `Connect apps to ${bot.name}` : "Connect apps"}
+              onBack={onBack}
+              onClose={!onBack}
             />
             <div className="px-4">
               <label className="flex h-9 items-center gap-2 rounded-[10px] bg-secondary px-3 text-ink-tertiary focus-within:shadow-[0_0_0_0.5px_var(--c-border-1),0_0_0_3px_var(--c-hover)]">
@@ -141,7 +143,6 @@ export function ConnectAppsDialog({ nested = false }: { nested?: boolean }) {
           </>
         )}
       </Stack>
-    </Dialog>
   );
 }
 
