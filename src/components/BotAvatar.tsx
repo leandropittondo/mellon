@@ -9,28 +9,76 @@ import {
   type MascotState,
 } from "../lib/mascot";
 
-// The body is a seed pod with a screen for a face. Bots differ by color and by
-// what grows from the pod's tip.
-const CROWNS: React.ReactNode[] = [
-  <path key="leaf" d="M16 4c.3-2.6 2.3-4 5-4-.3 2.6-2.3 4-5 4z" />,
-  <>
-    <path d="M16 4c.3-2.6 2.3-4 5-4-.3 2.6-2.3 4-5 4z" />
-    <path d="M16 4c-.3-2.6-2.3-4-5-4 .3 2.6 2.3 4 5 4z" />
-  </>,
-  <path key="curl" d="M16 4c0-2 1.5-3.4 3.3-2.8 1.4.5 1.1 2.3-.3 2.1" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />,
-  <>
-    <path d="M16 4V1.9" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    <circle cx="16" cy="1.3" r="1.5" />
-  </>,
-  <>
-    <path d="M16 4c-1.2-1.5-1.2-3.4 0-4.8 1.2 1.4 1.2 3.3 0 4.8z" />
-    <path d="M16 4c.6-1.8 1.9-2.6 3.6-2.4-.5 1.6-1.8 2.4-3.6 2.4z" />
-    <path d="M16 4c-.6-1.8-1.9-2.6-3.6-2.4.5 1.6 1.8 2.4 3.6 2.4z" />
-  </>,
-  <path key="big" d="M16 4.2c-.5-3.2-3-4.9-6.4-4.8.4 3.2 2.9 5 6.4 4.8z" />,
+// Every avatar has a screen for a face; they differ by silhouette (body) and
+// by what grows on top (crown, in leaf color). The screen sits at x 6.6-25.4,
+// y 14.6-25, so every body covers that area.
+const DROP = (
+  <path transform="translate(-2.48 -2.66) scale(.44)" d="M42 14c16 11 28 23 28 37a28 28 0 0 1-56 0c0-14 12-26 28-37z" />
+);
+const ROUND = <circle cx="16" cy="19.8" r="12.3" />;
+// `base`: where the crown meets the body; it sways from there.
+const VARIANTS: { body: React.ReactNode; crown?: React.ReactNode; base?: number }[] = [
+  // Sprout: the seed pod with a leaf.
+  { body: DROP, crown: <path d="M16 4c.3-2.6 2.3-4 5-4-.3 2.6-2.3 4-5 4z" /> },
+  // Bloom: a round pod with a small flower.
+  {
+    body: ROUND,
+    base: 7.8,
+    crown: (
+      <>
+        <path d="M16 7.8V5.4" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        {[0, 72, 144, 216, 288].map((a) => (
+          <circle key={a} cx={16 + 2.3 * Math.sin((a * Math.PI) / 180)} cy={2.9 - 2.3 * Math.cos((a * Math.PI) / 180)} r="1.75" />
+        ))}
+        <circle cx="16" cy="2.9" r="1.3" fill="var(--pod-screen)" />
+      </>
+    ),
+  },
+  // Antenna: a soft square with an antenna.
+  {
+    body: <rect x="3.2" y="8.4" width="25.6" height="23.8" rx="9.5" />,
+    base: 8.6,
+    crown: (
+      <>
+        <path d="M16 8.6V3.6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+        <circle cx="16" cy="2.6" r="2" />
+      </>
+    ),
+  },
+  // Kitty: round with pointed ears.
+  {
+    body: (
+      <>
+        {ROUND}
+        <path d="M6.2 13.2 5.6 3.6l7.6 5.2z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M25.8 13.2 26.4 3.6l-7.6 5.2z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      </>
+    ),
+  },
+  // Bunny: a tall capsule with long ears.
+  {
+    body: (
+      <>
+        <rect x="4.2" y="7.4" width="23.6" height="24.8" rx="11.8" />
+        <rect x="8.8" y="-1.6" width="4.8" height="13" rx="2.4" transform="rotate(-10 11.2 10)" />
+        <rect x="18.4" y="-1.6" width="4.8" height="13" rx="2.4" transform="rotate(10 20.8 10)" />
+      </>
+    ),
+  },
+  // Cloud: a puffy body.
+  {
+    body: (
+      <>
+        <circle cx="16" cy="21.4" r="10.8" />
+        <circle cx="9.2" cy="15.6" r="6.2" />
+        <circle cx="16.4" cy="11.8" r="7.2" />
+        <circle cx="23.2" cy="15.6" r="6.2" />
+      </>
+    ),
+  },
 ];
 
-export const AVATAR_SHAPES = CROWNS.map((_, i) => i);
+export const AVATAR_SHAPES = VARIANTS.map((_, i) => i);
 
 export function AvatarShape({
   shape,
@@ -63,7 +111,7 @@ export function AvatarShape({
   // Screen and face colors come from the theme (.pod in index.css).
   const eye = "var(--pod-eye)";
   const screen = "var(--pod-screen)";
-  const crown = CROWNS[((shape % CROWNS.length) + CROWNS.length) % CROWNS.length];
+  const variant = VARIANTS[((shape % VARIANTS.length) + VARIANTS.length) % VARIANTS.length];
   return (
     <svg
       ref={svg}
@@ -76,14 +124,18 @@ export function AvatarShape({
       style={{ ["--pod" as string]: color }}
     >
       <g ref={all} transform={paint.all}>
-        <g className="avatar-leaf" fill="var(--avatar-leaf)" color="var(--avatar-leaf)">
-          {crown}
-        </g>
-        <g ref={body} fill={color}>
-          <path
-            transform="translate(-2.48 -2.66) scale(.44)"
-            d="M42 14c16 11 28 23 28 37a28 28 0 0 1-56 0c0-14 12-26 28-37z"
-          />
+        {variant.crown && (
+          <g
+            className="avatar-leaf"
+            fill="var(--avatar-leaf)"
+            color="var(--avatar-leaf)"
+            style={{ transformOrigin: `16px ${variant.base ?? 4}px` }}
+          >
+            {variant.crown}
+          </g>
+        )}
+        <g ref={body} fill={color} color={color}>
+          {variant.body}
         </g>
         {eyes && (
           <>
