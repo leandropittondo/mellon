@@ -23,10 +23,13 @@ const enter = (delay: number) => ({
 export function Home({
   bot,
   bots,
+  crew = true,
   onSelect,
 }: {
   bot: Bot;
   bots: Bot[];
+  /** The crew row hides while the list of Bots is open beside it. */
+  crew?: boolean;
   onSelect: (id: string) => void;
 }) {
   return (
@@ -64,13 +67,15 @@ export function Home({
           {bot.description ? bot.description : `Customize ${bot.name}`}
         </motion.button>
       </div>
-      <motion.div
-        {...enter(0.12)}
-        className="pointer-events-auto absolute inset-x-0 flex justify-center px-6"
-        style={{ top: `calc(100% - ${HOME_BOTTOM} + 20px)` }}
-      >
-        <Crew bots={bots} activeId={bot.id} onSelect={onSelect} />
-      </motion.div>
+      {crew && (
+    <motion.div
+          {...enter(0.12)}
+          className="pointer-events-auto absolute inset-x-0 flex justify-center px-6"
+          style={{ top: `calc(100% - ${HOME_BOTTOM} + 20px)` }}
+        >
+          <Crew bots={bots} activeId={bot.id} onSelect={onSelect} />
+        </motion.div>
+      )}
     </motion.div>
   );
 }

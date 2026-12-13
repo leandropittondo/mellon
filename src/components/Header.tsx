@@ -7,11 +7,12 @@ import {
   InfoIcon,
   NotePencilIcon,
   PlusIcon,
+  SidebarSimpleIcon,
   SquaresFourIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
-import { botStore, ui } from "../lib/app";
+import { botStore, prefs, ui } from "../lib/app";
 import { preview, type Bot, type Chat } from "../lib/bots";
 import { spring } from "../lib/motion";
 import { useStore } from "../lib/store";
@@ -29,6 +30,7 @@ export function Header({
   bot,
   bots,
   home,
+  rail,
   previews,
   chats,
   chatId,
@@ -41,6 +43,8 @@ export function Header({
   bot: Bot;
   bots: Bot[];
   home: boolean;
+  /** The list of Bots is open, so it does the switching. */
+  rail: boolean;
   previews: Record<string, string | undefined>;
   /** This Bot's chats, oldest first. */
   chats: Chat[];
@@ -56,13 +60,18 @@ export function Header({
   const primary = bots[0];
   return (
     <header
-      className="absolute inset-x-0 top-0 z-10 flex h-14 items-center pr-3 pl-[84px]"
+      className={`absolute inset-x-0 top-0 z-10 flex h-14 items-center pr-3 ${rail ? "pl-3" : "pl-[84px]"}`}
       // The empty bar is the title bar: it catches the mouse so the window can
       // be dragged by it, and double-click zooms as in other Mac apps.
       data-tauri-drag-region
     >
+      {!rail && (
+        <ToolButton label="Show bots (⌃⌘S)" onClick={() => prefs.set({ railOpen: true })}>
+          <SidebarSimpleIcon size={17} />
+        </ToolButton>
+      )}
       <AnimatePresence initial={false}>
-        {!home && (
+        {!home && !rail && (
           <motion.div
             key="switcher"
             initial={{ opacity: 0, x: -6 }}
@@ -142,6 +151,12 @@ export function Header({
           </motion.div>
         )}
       </AnimatePresence>
+      {rail && !home && (
+        <span className="mr-1 flex items-center gap-2 pl-1 text-x15 font-medium text-ink">
+          <BotAvatar bot={bot} size={22} follow={false} />
+          {bot.name}
+        </span>
+      )}
       <div className="pointer-events-auto ml-1.5 flex items-center gap-0.5">
         {!home && (
           <>

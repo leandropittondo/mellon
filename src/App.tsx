@@ -18,6 +18,7 @@ import { DeleteBotDialog } from "./components/DeleteBotDialog";
 import { toast } from "./components/ui/Toast";
 import { Home } from "./components/Home";
 import { Header } from "./components/Header";
+import { BotRail, type Activity } from "./components/BotRail";
 import { Transcript } from "./components/Transcript";
 import { Composer, composerEdit } from "./components/Composer";
 import { DetailsPanel } from "./components/DetailsPanel";
@@ -49,6 +50,7 @@ export default function App() {
 
   const accentPref = useStore(prefs, (s) => s.accent);
   const quickAskOpen = useStore(ui, (s) => s.quickAskOpen);
+  const railOpen = useStore(prefs, (s) => s.railOpen);
   useEffect(() => {
     // "Bot color" accent: tint controls with the active bot unless it is the neutral ink bot.
     const root = document.documentElement.style;
@@ -127,7 +129,10 @@ export default function App() {
         t.at = next;
         if (bots.some((b) => b.id === t.ids[next])) setActiveId(t.ids[next]);
       };
-      if (home && idle && !mod && !e.altKey && e.key === "Tab") {
+      if (e.metaKey && e.ctrlKey && e.code === "KeyS") {
+        done();
+        prefs.set((p) => ({ railOpen: !p.railOpen }));
+      } else if (home && idle && !mod && !e.altKey && e.key === "Tab") {
         done();
         step(e.shiftKey ? -1 : 1);
         // The composer is rebuilt for the new Bot; keep typing where you were.
@@ -207,6 +212,25 @@ export default function App() {
     }),
   );
 
+  // What the list of Bots shows: the last message of each Bot and when it came.
+  const activity: Record<string, Activity> = Object.fromEntries(
+    bots.map((b) => {
+      const mine = chats.filter((c) => c.botId === b.id);
+      const chat = mine[mine.length - 1];
+      const last = chat?.messages[chat.messages.length - 1];
+      return [b.id, { text: last?.content, at: last?.at ?? chat?.createdAt }];
+    }),
+  );
+
+  // From the list, a Bot opens where you left it: its open chat, else its latest.
+  const pick = (id: string) => {
+    select(id);
+    if (!open[id]) {
+      const mine = chats.filter((c) => c.botId === id);
+      if (mine.length) setOpen((o) => ({ ...o, [id]: mine[mine.length - 1].id }));
+    }
+  };
+
   function update(id: string | undefined, fn: (m: Message[]) => Message[]) {
     if (!id) return;
     setChats((cs) => cs.map((c) => (c.id === id ? { ...c, messages: fn(c.messages) } : c)));
@@ -266,8 +290,9 @@ export default function App() {
         content: text,
         attachments,
         replyTo: quoted,
+        at: Date.now(),
       },
-      { id: replyId, role: "assistant", content: "", pending: true },
+      { id: replyId, role: "assistant", content: "", pending: true, at: Date.now() },
     ]);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -316,12 +341,24 @@ export default function App() {
   return (
     <ToastProvider>
       <div className="flex h-full">
+        <AnimatePresence initial={false}>
+          {railOpen && (
+            <BotRail
+              bots={bots}
+              activeId={activeId}
+              activity={activity}
+              onSelect={pick}
+              onClose={() => prefs.set({ railOpen: false })}
+            />
+          )}
+        </AnimatePresence>
         <main className="relative flex min-w-0 flex-1 bg-pane">
           <DropZone botId={bot.id} botName={bot.name}>
             <Header
               bot={bot}
               bots={bots}
               home={home}
+              rail={railOpen}
               previews={previews}
               chats={botChats}
               chatId={chatId}
@@ -334,7 +371,7 @@ export default function App() {
             </Header>
             <Transcript bot={bot} messages={messages} {...handlers} />
             <AnimatePresence>
-              {home && <Home bot={bot} bots={bots} onSelect={select} />}
+              {home && <Home bot={bot} bots={bots} crew={!railOpen} onSelect={select} />}
             </AnimatePresence>
             <Composer
               bot={bot}

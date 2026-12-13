@@ -19,6 +19,7 @@ export function ShortcutsDialog() {
     [
       "Bots",
       [
+        ["Show or hide the list of Bots", ["⌃", "⌘", "S"]],
         ["Next or previous Bot on home", ["Tab", "←", "→"]],
         ["Previous or next Bot", ["⌥", "↑", "↓"]],
         ["Go to Bot 1 to 9", ["⌘", "1-9"]],

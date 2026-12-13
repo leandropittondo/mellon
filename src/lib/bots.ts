@@ -106,6 +106,8 @@ export type Message = {
   reactions?: string[];
   editedAt?: number;
   replyTo?: string;
+  /** When it was sent, in ms. */
+  at?: number;
 };
 
 export type Attachment = {

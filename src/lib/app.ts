@@ -37,6 +37,8 @@ export const prefs = createStore(
     dataSharing: false,
     notificationSound: "tick",
     vault: [] as VaultItem[],
+    /** The list of Bots on the left. */
+    railOpen: true,
   },
   "ownbot:prefs",
 );
