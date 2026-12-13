@@ -37,6 +37,8 @@ export default function App() {
   // with no open chat shows the home screen, and sending starts a new chat.
   const [chats, setChats] = useState<Chat[]>([]);
   const [open, setOpen] = useState<Record<string, string | undefined>>({});
+  // Each Bot's threads open as tabs. Closing a tab keeps the thread.
+  const [tabs, setTabs] = useState<Record<string, string[]>>({});
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -89,6 +91,7 @@ export default function App() {
     setActiveId(id);
   }, []);
   const keys = useRef({ bots, activeId, busy, home: true });
+  const stepTab = useRef((by: number) => void by);
 
   // Coming back to a Bot that was waiting (or to the window) answers its alert.
   useEffect(() => {
@@ -129,7 +132,10 @@ export default function App() {
         t.at = next;
         if (bots.some((b) => b.id === t.ids[next])) setActiveId(t.ids[next]);
       };
-      if (e.metaKey && e.ctrlKey && e.code === "KeyS") {
+      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === "Tab") {
+        done();
+        stepTab.current(e.shiftKey ? -1 : 1);
+      } else if (e.metaKey && e.ctrlKey && e.code === "KeyS") {
         done();
         prefs.set((p) => ({ railOpen: !p.railOpen }));
       } else if (home && idle && !mod && !e.altKey && e.key === "Tab") {
@@ -226,8 +232,10 @@ export default function App() {
   const pick = (id: string) => {
     select(id);
     if (!open[id]) {
-      const mine = chats.filter((c) => c.botId === id);
-      if (mine.length) setOpen((o) => ({ ...o, [id]: mine[mine.length - 1].id }));
+      const mine = chats.filter((c) => c.botId === id && !c.archived);
+      const open_ = tabs[id] ?? [];
+      const last = open_[open_.length - 1] ?? mine[mine.length - 1]?.id;
+      if (last) openThread(id, last);
     }
   };
 
@@ -240,7 +248,45 @@ export default function App() {
     setOpen((o) => ({ ...o, [keys.current.activeId]: undefined }));
     setReplyTo(null);
   }, []);
-  const openChat = (id: string) => setOpen((o) => ({ ...o, [activeId]: id }));
+  const addTab = (botId: string, id: string) =>
+    setTabs((t) => ({ ...t, [botId]: (t[botId] ?? []).includes(id) ? t[botId] : [...(t[botId] ?? []), id] }));
+  function openThread(botId: string, id: string) {
+    setOpen((o) => ({ ...o, [botId]: id }));
+    addTab(botId, id);
+    setChats((cs) => cs.map((c) => (c.id === id && c.archived ? { ...c, archived: false } : c)));
+  }
+  // Closing the tab on screen moves to its neighbour, or to a new thread.
+  function closeTab(id: string) {
+    const list = tabs[activeId] ?? [];
+    const rest = list.filter((x) => x !== id);
+    setTabs((t) => ({ ...t, [activeId]: rest }));
+    if (open[activeId] === id) {
+      const i = list.indexOf(id);
+      setOpen((o) => ({ ...o, [activeId]: rest[Math.min(i, rest.length - 1)] }));
+    }
+  }
+  const threadActions = {
+    threads: botChats,
+    tabs: tabs[activeId] ?? [],
+    chatId,
+    onOpen: (id: string) => openThread(activeId, id),
+    onNew: () => newChat(),
+    onClose: closeTab,
+    onArchive: (id: string, archived: boolean) => {
+      setChats((cs) => cs.map((c) => (c.id === id ? { ...c, archived } : c)));
+      if (archived) closeTab(id);
+    },
+    onRename: (id: string, title: string) =>
+      setChats((cs) => cs.map((c) => (c.id === id ? { ...c, title } : c))),
+  };
+  // Control Tab and Control Shift Tab step through the tabs, the new thread last.
+  stepTab.current = (by: number) => {
+    const list: (string | undefined)[] = (tabs[activeId] ?? []).filter((id) => botChats.some((c) => c.id === id && !c.archived));
+    if (!chatId) list.push(undefined);
+    if (list.length < 2) return;
+    const next = list[(list.indexOf(chatId) + by + list.length) % list.length];
+    setOpen((o) => ({ ...o, [activeId]: next }));
+  };
 
   const handlers = {
     onReact: (id: string, emoji: string) =>
@@ -281,6 +327,7 @@ export default function App() {
       const chat: Chat = { id, botId, title: text.slice(0, 60) || "New chat", createdAt: Date.now(), messages: [] };
       setChats((cs) => [...cs, chat]);
       setOpen((o) => ({ ...o, [botId]: chat.id }));
+      addTab(botId, chat.id);
     }
     update(id, (m) => [
       ...m,
@@ -360,10 +407,7 @@ export default function App() {
               home={home}
               rail={railOpen}
               previews={previews}
-              chats={botChats}
-              chatId={chatId}
-              onNewChat={newChat}
-              onOpenChat={openChat}
+              threads={threadActions}
               onSelect={select}
               onToggleDetails={() => setDetailsOpen((o) => !o)}
             >

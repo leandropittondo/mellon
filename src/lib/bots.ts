@@ -95,6 +95,8 @@ export type Chat = {
   title: string;
   createdAt: number;
   messages: Message[];
+  /** Hidden from the tabs and the list, kept under Archived. */
+  archived?: boolean;
 };
 
 export type Message = {

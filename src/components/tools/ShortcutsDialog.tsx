@@ -10,7 +10,8 @@ export function ShortcutsDialog() {
     [
       "General",
       [
-        ["New chat", ["⌘", "N"]],
+        ["New thread", ["⌘", "N"]],
+        ["Next or previous thread", ["⌃", "Tab"]],
         ["Settings", ["⌘", ","]],
         ["Summon", ["⌥", "Space"]],
         ["Keyboard shortcuts", ["⌘", "/"]],
