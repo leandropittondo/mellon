@@ -6,7 +6,7 @@ import {
   PencilSimpleIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
@@ -188,9 +188,7 @@ export function MessageRow({
           )
         ) : (
           <div className="prose-chat min-w-0 max-w-[640px] py-[7px]">
-            {m.pending && !m.content ? (
-              <TypingDots />
-            ) : (
+            {m.content && (
               <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkMath]}
                 rehypePlugins={[rehypeKatex]}
@@ -198,6 +196,7 @@ export function MessageRow({
                 {m.content}
               </ReactMarkdown>
             )}
+            {m.pending && (m.status ? <StatusLine text={m.status} /> : !m.content && <TypingDots />)}
           </div>
         )}
         {!m.pending && !editing && actions}
@@ -283,6 +282,26 @@ function EditBubble({
           Save
         </button>
       </div>
+    </div>
+  );
+}
+
+// What the Bot is doing while it works. Each new step slides in over the last.
+function StatusLine({ text }: { text: string }) {
+  return (
+    <div className="not-prose relative h-5 overflow-hidden text-x14" aria-live="polite">
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.span
+          key={text}
+          initial={{ y: 10, opacity: 0, filter: "blur(2px)" }}
+          animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
+          exit={{ y: -10, opacity: 0, filter: "blur(2px)" }}
+          transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
+          className="shimmer-text block truncate"
+        >
+          {text}
+        </motion.span>
+      </AnimatePresence>
     </div>
   );
 }

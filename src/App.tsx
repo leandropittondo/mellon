@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { AnimatePresence } from "motion/react";
-import { fakeStream, type Attachment, type Chat, type Message } from "./lib/bots";
+import { type Attachment, type Chat, type Message } from "./lib/bots";
+import { friendlyError, MissingKeyError, reply, type Step } from "./lib/agent";
 import { FileViewer } from "./components/chat/Attachments";
 import { DropZone } from "./components/chat/DropZone";
 import { VoiceChat } from "./components/chat/VoiceChat";
@@ -35,7 +36,14 @@ export default function App() {
   });
   // Every Bot keeps a list of chats; `open` says which one each Bot shows. A Bot
   // with no open chat shows the home screen, and sending starts a new chat.
-  const [chats, setChats] = useState<Chat[]>([]);
+  const [chats, setChats] = useState<Chat[]>(loadChats);
+  const chatsRef = useRef(chats);
+  chatsRef.current = chats;
+  // Saved when no reply is streaming, not on every token.
+  const streaming = chats.some((c) => c.messages.some((m) => m.pending));
+  useEffect(() => {
+    if (!streaming) saveChats(chats);
+  }, [chats, streaming]);
   const [open, setOpen] = useState<Record<string, string | undefined>>({});
   // Each Bot's threads open as tabs. Closing a tab keeps the thread.
   const [tabs, setTabs] = useState<Record<string, string[]>>({});
@@ -224,7 +232,7 @@ export default function App() {
       const mine = chats.filter((c) => c.botId === b.id);
       const chat = mine[mine.length - 1];
       const last = chat?.messages[chat.messages.length - 1];
-      return [b.id, { text: last?.content, at: last?.at ?? chat?.createdAt }];
+      return [b.id, { text: last?.content, status: last?.pending ? last.status : undefined, at: last?.at ?? chat?.createdAt }];
     }),
   );
 
@@ -303,14 +311,16 @@ export default function App() {
         }),
       ),
     onReply: (m: Message) => setReplyTo(m),
+    // An edit or a delete rewrites the past, so the chat goes back to plain text
+    // and the model's stored turns (reasoning, tool calls) are dropped.
     onEdit: (id: string, text: string) =>
       update(chatId, (ms) =>
         ms.map((x) =>
-          x.id === id ? { ...x, content: text, editedAt: Date.now() } : x,
+          x.id === id ? { ...x, content: text, editedAt: Date.now(), turns: undefined } : { ...x, turns: undefined },
         ),
       ),
     onDelete: (id: string) =>
-      update(chatId, (ms) => ms.filter((x) => x.id !== id)),
+      update(chatId, (ms) => ms.filter((x) => x.id !== id).map((x) => ({ ...x, turns: undefined }))),
     onOpenAttachment: setViewing,
   };
 
@@ -329,58 +339,100 @@ export default function App() {
       setOpen((o) => ({ ...o, [botId]: chat.id }));
       addTab(botId, chat.id);
     }
+    const userMsg: Message = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: text,
+      attachments,
+      replyTo: quoted,
+      at: Date.now(),
+    };
+    const prior = chatsRef.current.find((c) => c.id === id)?.messages ?? [];
     update(id, (m) => [
       ...m,
-      {
-        id: crypto.randomUUID(),
-        role: "user",
-        content: text,
-        attachments,
-        replyTo: quoted,
-        at: Date.now(),
-      },
+      userMsg,
       { id: replyId, role: "assistant", content: "", pending: true, at: Date.now() },
     ]);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setBusy(true);
+    const chatId = id;
+    const patch = (p: Partial<Message> | ((x: Message) => Partial<Message>)) =>
+      update(chatId, (m) =>
+        m.map((x) => (x.id === replyId ? { ...x, ...(typeof p === "function" ? p(x) : p) } : x)),
+      );
     // The message leaves first; the Bot starts thinking once it has it.
     setMascot(botId, "sending");
     const sent = window.setTimeout(() => setMascot(botId, "thinking"), 450);
+    // A generic "Thinking…" waits a moment, so quick replies don't flash it.
+    let generic: number | undefined;
+    const onStep = (step: Step) => {
+      clearTimeout(generic);
+      if (step.kind === "thinking") {
+        generic = window.setTimeout(() => patch({ status: "Thinking…" }), 700);
+        return;
+      }
+      clearTimeout(sent);
+      if (step.kind === "writing") {
+        patch({ status: undefined });
+        return;
+      }
+      setMascot(botId, step.kind === "searching" ? "searching" : "writing");
+      patch({ status: step.text });
+    };
     let outcome: "finished" | "failed" | "idle" = "finished";
     let written = "";
     try {
-      for await (const token of fakeStream(ctrl.signal)) {
-        clearTimeout(sent);
-        // Inside a code block the Bot is writing something out, not talking.
-        written += token;
-        const inCode = (written.match(/```/g)?.length ?? 0) % 2 === 1;
-        const doing = inCode ? "writing" : "streaming";
-        if (getMascot(botId) !== doing) setMascot(botId, doing);
-        update(id, (m) =>
-          m.map((x) =>
-            x.id === replyId ? { ...x, content: x.content + token } : x,
-          ),
-        );
+      const { turns, refused, note } = await reply({
+        botId,
+        messages: [...prior, userMsg],
+        signal: ctrl.signal,
+        onStep,
+        onText: (delta) => {
+          clearTimeout(sent);
+          // Inside a code block the Bot is writing something out, not talking.
+          written += delta;
+          const inCode = (written.match(/```/g)?.length ?? 0) % 2 === 1;
+          const doing = inCode ? "writing" : "streaming";
+          if (getMascot(botId) !== doing) setMascot(botId, doing);
+          patch((x) => ({ content: x.content + delta }));
+        },
+      });
+      if (refused) {
+        outcome = "failed";
+        patch((x) => ({ content: x.content || "I can't help with that one.", failed: true }));
+      } else {
+        patch({ turns });
+        // The note joins the conversation only once a reply was built on it.
+        if (note) update(chatId, (m) => m.map((x) => (x.id === userMsg.id ? { ...x, note } : x)));
       }
     } catch (e) {
       // Stopping is not a failure: the Bot just goes back to idle.
-      outcome = e instanceof DOMException && e.name === "AbortError" ? "idle" : "failed";
+      if (ctrl.signal.aborted) outcome = "idle";
+      else {
+        outcome = "failed";
+        const why = friendlyError(e);
+        patch((x) => ({ content: x.content ? `${x.content}\n\n_${why}_` : why, failed: true }));
+        if (e instanceof MissingKeyError)
+          toast("Add an API key to get replies", {
+            action: { label: "Open Settings", onClick: () => openSettings("bot") },
+          });
+      }
     } finally {
       clearTimeout(sent);
+      clearTimeout(generic);
       // A reply that lands while you are elsewhere waits for you: unread dot and an alert.
       const away = botId !== keys.current.activeId || !document.hasFocus();
       if (outcome === "finished" && away) {
         botStore.set((s) => ({ unread: s.unread.includes(botId) ? s.unread : [...s.unread, botId] }));
         setMascot(botId, "alerting");
       } else setMascot(botId, outcome);
-      update(id, (m) =>
-        m.map((x) =>
-          x.id === replyId
-            ? { ...x, pending: false, content: x.content || "Stopped." }
-            : x,
-        ),
-      );
+      patch((x) => ({
+        pending: false,
+        status: undefined,
+        content: x.content || "Stopped.",
+        failed: x.failed || !x.content || undefined,
+      }));
       setBusy(false);
     }
   }
@@ -453,4 +505,29 @@ export default function App() {
       }} />
     </ToastProvider>
   );
+}
+
+const CHATS_KEY = "ownbot:chats";
+
+function loadChats(): Chat[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHATS_KEY) ?? "[]") as Chat[];
+    // A reply cut off by a quit is kept as far as it got.
+    return saved.map((c) => ({
+      ...c,
+      messages: c.messages
+        .filter((m) => !(m.pending && !m.content))
+        .map((m) => (m.pending ? { ...m, pending: false, status: undefined, turns: undefined } : m)),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function saveChats(chats: Chat[]) {
+  try {
+    localStorage.setItem(CHATS_KEY, JSON.stringify(chats));
+  } catch {
+    // Storage full: keep working, the chats just won't survive a restart.
+  }
 }

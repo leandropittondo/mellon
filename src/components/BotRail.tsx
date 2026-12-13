@@ -35,7 +35,7 @@ import { BotAvatar } from "./BotAvatar";
 
 export const RAIL_WIDTH = 272;
 
-export type Activity = { text?: string; at?: number };
+export type Activity = { text?: string; status?: string; at?: number };
 
 type Group = { id: string; name: string; list: Bot[]; folder?: Folder };
 
@@ -301,6 +301,7 @@ function Row({
   const state = useMascotState(bot.id);
   const doing = DOING[state];
   const line =
+    (doing && activity?.status) ??
     doing ??
     (activity?.text
       ? preview(activity.text)

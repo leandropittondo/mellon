@@ -110,6 +110,15 @@ export type Message = {
   replyTo?: string;
   /** When it was sent, in ms. */
   at?: number;
+  /** While a reply is on its way: what the Bot is doing, e.g. "Searching the web…". */
+  status?: string;
+  /** The model turns this reply was made of (text, reasoning, tool calls), replayed
+   * as they are in later requests. Dropped when the reply is edited. */
+  turns?: unknown[];
+  /** On a user message: the note about the Bot (name, role, memory) sent with it. */
+  note?: string;
+  /** A reply that did not come through; left out of what the model sees. */
+  failed?: boolean;
 };
 
 export type Attachment = {
@@ -121,38 +130,6 @@ export type Attachment = {
   /** Voice memo: length in seconds, level peaks (0-1) and when each word was heard. */
   memo?: { duration: number; peaks: number[]; words: { w: string; t: number }[] };
 };
-
-const reply = `This is a **placeholder reply** while the model layer is not wired yet.
-
-- Messages fade in with a short rise and blur.
-- The composer grows with the text.
-- Code renders in a monospaced block:
-
-\`\`\`ts
-const answer = await bot.send(prompt);
-\`\`\`
-
-Inline math works too: $E = mc^2$.`;
-
-// Simulates token streaming until a real provider is connected.
-export async function* fakeStream(signal: AbortSignal): AsyncGenerator<string> {
-  await sleep(700, signal);
-  const tokens = reply.match(/\s*\S+/g) ?? [];
-  for (const t of tokens) {
-    await sleep(18 + Math.random() * 30, signal);
-    yield t;
-  }
-}
-
-function sleep(ms: number, signal: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    const id = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
-      clearTimeout(id);
-      reject(new DOMException("aborted", "AbortError"));
-    });
-  });
-}
 
 /** One-line plain preview of a message for quotes and reply banners. */
 export function preview(text: string, max = 100) {

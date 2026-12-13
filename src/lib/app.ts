@@ -39,6 +39,8 @@ export const prefs = createStore(
     vault: [] as VaultItem[],
     /** The list of Bots on the left. */
     railOpen: true,
+    /** Anthropic API key used for replies. Stays on this device. */
+    apiKey: "",
   },
   "ownbot:prefs",
 );

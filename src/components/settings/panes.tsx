@@ -473,8 +473,36 @@ export function BotPane() {
   const [tz, setTz] = usePref("timezone");
   const [resetOpen, setResetOpen] = useState(false);
   const auto = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const [key, setKey] = usePref("apiKey");
   return (
     <Pane>
+      <Section title="Model">
+        <Card>
+          <div className="mx-4 flex flex-col gap-2 py-3">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-x15">Anthropic API key</span>
+              <span className="text-x13 text-ink-tertiary">
+                Your Bots reply with Claude using this key. It stays on this computer.
+              </span>
+            </div>
+            <TextInput
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="sk-ant-..."
+              defaultValue={key}
+              aria-label="Anthropic API key"
+              onBlur={(e) => {
+                const v = e.target.value.trim();
+                if (v !== key) {
+                  setKey(v);
+                  toast(v ? "API key saved" : "API key removed");
+                }
+              }}
+            />
+          </div>
+        </Card>
+      </Section>
       <Section title="Personalization">
         <Card>
           <Row label="Time zone">
