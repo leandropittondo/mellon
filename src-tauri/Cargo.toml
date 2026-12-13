@@ -1,7 +1,7 @@
 [package]
 name = "ownbot"
 version = "0.1.0"
-description = "Ownbot desktop app"
+description = "Ownbot: AI teammates you own"
 authors = []
 edition = "2024"
 license = "AGPL-3.0-only"

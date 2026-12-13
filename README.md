@@ -1,6 +1,8 @@
 # Ownbot
 
-Desktop chat app. Tauri 2 + React 19 + Vite.
+AI teammates you own.
+
+Desktop app built with Tauri 2, React 19 and Vite.
 
 ## Run
 
