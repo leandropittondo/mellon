@@ -39,7 +39,8 @@ export const prefs = createStore(
     vault: [] as VaultItem[],
     /** The list of Bots on the left. */
     railOpen: true,
-    /** Anthropic API key used for replies. Stays on this device. */
+    /** No longer used: the key moved to the system keychain (see apiKey.ts).
+     * Kept so an old saved value can be found and moved. */
     apiKey: "",
   },
   "ownbot:prefs",

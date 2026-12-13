@@ -6,7 +6,8 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUnion,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import { botStore, prefs, updateBot } from "./app";
+import { getApiKey } from "./apiKey";
+import { botStore, updateBot } from "./app";
 import type { Bot, Message } from "./bots";
 
 export const MODEL = "claude-opus-5-5";
@@ -208,7 +209,7 @@ export async function reply({
   onText: (delta: string) => void;
   onStep: (step: Step) => void;
 }): Promise<{ turns: BetaMessageParam[]; refused: boolean; note?: string }> {
-  const apiKey = prefs.get().apiKey.trim();
+  const apiKey = (await getApiKey())?.trim();
   if (!apiKey) throw new MissingKeyError("No API key");
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const bot = botStore.get().bots.find((b) => b.id === botId);

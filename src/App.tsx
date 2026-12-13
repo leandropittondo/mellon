@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { AnimatePresence } from "motion/react";
 import { type Attachment, type Chat, type Message } from "./lib/bots";
 import { friendlyError, MissingKeyError, reply, type Step } from "./lib/agent";
+import { migrateApiKey } from "./lib/apiKey";
 import { FileViewer } from "./components/chat/Attachments";
 import { DropZone } from "./components/chat/DropZone";
 import { VoiceChat } from "./components/chat/VoiceChat";
@@ -36,6 +37,9 @@ export default function App() {
   });
   // Every Bot keeps a list of chats; `open` says which one each Bot shows. A Bot
   // with no open chat shows the home screen, and sending starts a new chat.
+  useEffect(() => {
+    migrateApiKey();
+  }, []);
   const [chats, setChats] = useState<Chat[]>(loadChats);
   const chatsRef = useRef(chats);
   chatsRef.current = chats;

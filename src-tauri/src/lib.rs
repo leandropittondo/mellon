@@ -1,3 +1,4 @@
+mod keychain;
 mod picker;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -7,7 +8,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             picker::picker_access,
             picker::element_at,
-            picker::capture_region
+            picker::capture_region,
+            keychain::api_key_set,
+            keychain::api_key_get,
+            keychain::api_key_hint,
+            keychain::api_key_delete
         ])
         .setup(|app| {
             #[cfg(desktop)]

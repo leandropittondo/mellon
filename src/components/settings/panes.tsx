@@ -12,8 +12,9 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { Menu } from "@base-ui/react/menu";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { prefs, type Rule, type VaultItem } from "../../lib/app";
+import { apiKeyHint, deleteApiKey, saveApiKey } from "../../lib/apiKey";
 import { useStore } from "../../lib/store";
 import { useTheme, type ThemePref } from "../../lib/theme";
 import { Button } from "../ui/Button";
@@ -473,36 +474,9 @@ export function BotPane() {
   const [tz, setTz] = usePref("timezone");
   const [resetOpen, setResetOpen] = useState(false);
   const auto = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const [key, setKey] = usePref("apiKey");
   return (
     <Pane>
-      <Section title="Model">
-        <Card>
-          <div className="mx-4 flex flex-col gap-2 py-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-x15">Anthropic API key</span>
-              <span className="text-x13 text-ink-tertiary">
-                Your Bots reply with Claude using this key. It stays on this computer.
-              </span>
-            </div>
-            <TextInput
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="sk-ant-..."
-              defaultValue={key}
-              aria-label="Anthropic API key"
-              onBlur={(e) => {
-                const v = e.target.value.trim();
-                if (v !== key) {
-                  setKey(v);
-                  toast(v ? "API key saved" : "API key removed");
-                }
-              }}
-            />
-          </div>
-        </Card>
-      </Section>
+      <ApiKeySection />
       <Section title="Personalization">
         <Card>
           <Row label="Time zone">
@@ -1052,5 +1026,94 @@ export function Field({
       <span className="pl-1 text-x13 text-ink-secondary">{label}</span>
       {children}
     </label>
+  );
+}
+
+// The key is saved in the system keychain. Settings only ever sees its last
+// four characters.
+function ApiKeySection() {
+  const [hint, setHint] = useState<string | null | undefined>(undefined);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  useEffect(() => {
+    apiKeyHint().then(setHint, () => setHint(null));
+  }, []);
+  async function save() {
+    const v = draft.trim();
+    if (!v) return setEditing(false);
+    try {
+      setHint(await saveApiKey(v));
+      setDraft("");
+      setEditing(false);
+      toast("API key saved in your Keychain", { type: "success" });
+    } catch (e) {
+      toast("Couldn't save the key", { description: String(e) });
+    }
+  }
+  async function remove() {
+    try {
+      await deleteApiKey();
+      setHint(null);
+      toast("API key removed");
+    } catch (e) {
+      toast("Couldn't remove the key", { description: String(e) });
+    }
+  }
+  const showInput = hint === null || editing;
+  return (
+    <Section title="Model">
+      <Card>
+        <div className="mx-4 flex flex-col gap-2 py-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-x15">Anthropic API key</span>
+            <span className="text-x13 text-ink-tertiary">
+              Your Bots reply with Claude using this key. It is kept in your system Keychain.
+            </span>
+          </div>
+          {hint === undefined ? null : showInput ? (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                save();
+              }}
+            >
+              <TextInput
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                autoFocus={editing}
+                placeholder="sk-ant-..."
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                aria-label="Anthropic API key"
+              />
+              <Button type="submit" variant="primary" disabled={!draft.trim()}>
+                Save
+              </Button>
+              {editing && (
+                <Button
+                  onClick={() => {
+                    setDraft("");
+                    setEditing(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+              )}
+            </form>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="flex h-9 flex-1 items-center gap-2 rounded-[10px] bg-accent-soft px-3 text-x14 text-accent">
+                <CheckCircleIcon size={16} />
+                Saved in your Keychain, ending in {hint}
+              </div>
+              <Button onClick={() => setEditing(true)}>Replace</Button>
+              <Button onClick={remove}>Remove</Button>
+            </div>
+          )}
+        </div>
+      </Card>
+    </Section>
   );
 }
