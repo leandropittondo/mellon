@@ -1,9 +1,11 @@
 import { useRef } from "react";
 import { Menu } from "@base-ui/react/menu";
+import { Popover } from "@base-ui/react/popover";
 import {
   CaretDownIcon,
   CheckIcon,
   LockSimpleIcon,
+  PencilSimpleIcon,
   PlusIcon,
   ShareNetworkIcon,
   TrashIcon,
@@ -13,7 +15,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { addAccount, botStore, ui, updateBot } from "../../lib/app";
 import { appById } from "../../lib/apps";
 import { useStore } from "../../lib/store";
-import type { Bot } from "../../lib/bots";
+import { AVATAR_COLORS, textOn, type Bot } from "../../lib/bots";
+import { AvatarPicker } from "../AvatarPicker";
 import { BotAvatar } from "../BotAvatar";
 import { Card, Section } from "../settings/parts";
 import { Dialog } from "../ui/Dialog";
@@ -92,9 +95,7 @@ export function ManageBotDialog() {
 
           <div className="px-6">
             {/* The mascot sits in a round badge cut out of the cover. */}
-            <div className="relative -mt-12 flex size-[92px] items-center justify-center rounded-full bg-elevated">
-              <BotAvatar bot={bot} size={70} follow="always" />
-            </div>
+            <AvatarButton bot={bot} />
             <input
               key={bot.id + "name"}
               defaultValue={bot.name}
@@ -380,5 +381,40 @@ function CategoryChip({
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
+  );
+}
+
+// The mascot sits in a round badge cut out of the cover; clicking it opens
+// the same shape and color picker used when creating a Bot.
+function AvatarButton({ bot }: { bot: Bot }) {
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        aria-label="Change avatar"
+        className="group relative -mt-12 flex size-[92px] items-center justify-center rounded-full bg-elevated outline-none"
+      >
+        <span className="inline-flex transition-transform duration-[160ms] group-hover:scale-105 group-active:scale-95">
+          <BotAvatar bot={bot} size={70} follow="always" />
+        </span>
+        <span className="absolute right-1 bottom-1 flex size-7 items-center justify-center rounded-full bg-elevated text-ink-secondary shadow-[0_0_0_0.5px_var(--c-border-2),0_1px_3px_rgba(0,0,0,0.12)] transition-colors group-hover:text-ink group-focus-visible:text-ink">
+          <PencilSimpleIcon size={14} />
+        </span>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="start" sideOffset={6} className="z-[60]">
+          <Popover.Popup className="popover w-[376px] rounded-[18px] bg-elevated p-3 shadow-[var(--shadow-popover)] outline-none">
+            <AvatarPicker
+              shape={bot.shape ?? 0}
+              color={AVATAR_COLORS.indexOf(bot.accent)}
+              onShape={(i) => updateBot(bot.id, { shape: i })}
+              onColor={(i) => {
+                const c = AVATAR_COLORS[i];
+                updateBot(bot.id, { accent: c, accentText: textOn(c) });
+              }}
+            />
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
