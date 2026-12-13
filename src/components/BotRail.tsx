@@ -1,6 +1,11 @@
 import { ContextMenu } from "@base-ui/react/context-menu";
 import {
+  CaretRightIcon,
   EnvelopeSimpleIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  FolderMinusIcon,
+  PencilSimpleIcon,
   EnvelopeSimpleOpenIcon,
   GearSixIcon,
   MagnifyingGlassIcon,
@@ -13,7 +18,15 @@ import {
 } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import { useState } from "react";
-import { botStore, ui } from "../lib/app";
+import {
+  addFolder,
+  botStore,
+  deleteFolder,
+  moveToFolder,
+  ui,
+  updateFolder,
+  type Folder,
+} from "../lib/app";
 import { preview, type Bot } from "../lib/bots";
 import { useMascotState, type MascotState } from "../lib/mascot";
 import { spring } from "../lib/motion";
@@ -23,6 +36,8 @@ import { BotAvatar } from "./BotAvatar";
 export const RAIL_WIDTH = 272;
 
 export type Activity = { text?: string; at?: number };
+
+type Group = { id: string; name: string; list: Bot[]; folder?: Folder };
 
 const ITEM =
   "flex h-8 cursor-default items-center gap-2.5 rounded-[10px] px-2 outline-none select-none data-[highlighted]:bg-hover";
@@ -70,6 +85,8 @@ export function BotRail({
   const sections = useStore(botStore, (s) => s.sections);
   const [tab, setTab] = useState<"all" | "unread">("all");
   const [query, setQuery] = useState("");
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
   const shown = bots.filter(
@@ -80,25 +97,37 @@ export function BotRail({
         (b.category ?? "").toLowerCase().includes(q)),
   );
   const inSection = new Set(sections.flatMap((s) => s.botIds));
-  const groups = [
-    {
-      id: "pinned",
-      name: "Pinned",
-      list: shown.filter((b) => pinned.includes(b.id)),
-    },
-    ...sections.map((s) => ({
-      id: s.id,
-      name: s.name,
-      list: shown.filter(
-        (b) => s.botIds.includes(b.id) && !pinned.includes(b.id),
-      ),
+  // While searching or showing unread only, empty folders step aside.
+  const filtering = !!q || tab === "unread";
+  const groups = (
+    [
+    { id: "pinned", name: "Pinned", list: shown.filter((b) => pinned.includes(b.id)) },
+    ...sections.map((f) => ({
+      id: f.id,
+      name: f.name,
+      folder: f,
+      list: shown.filter((b) => f.botIds.includes(b.id) && !pinned.includes(b.id)),
     })),
     {
       id: "rest",
       name: pinned.length || sections.length ? "Bots" : "",
       list: shown.filter((b) => !pinned.includes(b.id) && !inSection.has(b.id)),
     },
-  ].filter((g) => g.list.length > 0);
+    ] as Group[]
+  ).filter((g) => g.list.length > 0 || (g.folder && !filtering) || (g.id === "rest" && dragging));
+
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const newFolder = (botId?: string) => setRenaming(addFolder(botId));
+  // Dropping a Bot on a group: a folder takes it in, Pinned pins it, Bots
+  // takes it out of its folder.
+  const drop = (g: Group, botId: string) => {
+    if (g.id === "pinned") {
+      if (!pinned.includes(botId)) botStore.set((s) => ({ pinned: [...s.pinned, botId] }));
+      return;
+    }
+    if (pinned.includes(botId)) botStore.set((s) => ({ pinned: s.pinned.filter((x) => x !== botId) }));
+    moveToFolder(botId, g.folder ? g.folder.id : null);
+  };
 
   return (
     <motion.aside
@@ -116,6 +145,9 @@ export function BotRail({
           className="flex h-14 shrink-0 items-center justify-end gap-0.5 pr-2.5 pl-[84px]"
           data-tauri-drag-region
         >
+          <RailButton label="New folder" onClick={() => newFolder()}>
+            <FolderPlusIcon size={16} />
+          </RailButton>
           <RailButton
             label="New bot"
             onClick={() => ui.set({ createBotOpen: true })}
@@ -168,27 +200,67 @@ export function BotRail({
         </div>
 
         <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {groups.map((g) => (
-            <div key={g.id} className="mb-1">
-              {g.name && (
-                <div className="px-2 pt-2 pb-1 text-[12px] font-medium text-ink-tertiary">
-                  {g.name}
-                </div>
-              )}
-              {g.list.map((b) => (
-                <Row
-                  key={b.id}
-                  bot={b}
-                  primary={b.id === bots[0]?.id}
-                  active={b.id === activeId}
-                  unread={unread.includes(b.id)}
-                  pinned={pinned.includes(b.id)}
-                  activity={activity[b.id]}
-                  onSelect={onSelect}
-                />
-              ))}
-            </div>
-          ))}
+          {groups.map((g) => {
+            const collapsed = !!g.folder?.collapsed && !filtering;
+            return (
+              <div
+                key={g.id}
+                onDragOver={(e) => {
+                  if (!dragging) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (over !== g.id) setOver(g.id);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((o) => (o === g.id ? null : o));
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const id = e.dataTransfer.getData("text/ownbot-bot") || dragging;
+                  if (id) drop(g, id);
+                  setOver(null);
+                  setDragging(null);
+                }}
+                className={`mb-1 rounded-[14px] transition-colors duration-[var(--duration-fast)] ${over === g.id ? "bg-accent-soft shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)]" : ""}`}
+              >
+                {g.folder ? (
+                  <FolderHeader
+                    folder={g.folder}
+                    count={g.list.length}
+                    collapsed={collapsed}
+                    renaming={renaming === g.folder.id}
+                    onRenameStart={() => setRenaming(g.folder!.id)}
+                    onRenameEnd={() => setRenaming(null)}
+                  />
+                ) : (
+                  g.name && <div className="px-2 pt-2 pb-1 text-[12px] font-medium text-ink-tertiary">{g.name}</div>
+                )}
+                {!collapsed &&
+                  g.list.map((b) => (
+                    <Row
+                      key={b.id}
+                      bot={b}
+                      primary={b.id === bots[0]?.id}
+                      active={b.id === activeId}
+                      unread={unread.includes(b.id)}
+                      pinned={pinned.includes(b.id)}
+                      activity={activity[b.id]}
+                      folders={sections}
+                      onSelect={onSelect}
+                      onNewFolder={() => newFolder(b.id)}
+                      onDragStart={() => setDragging(b.id)}
+                      onDragEnd={() => {
+                        setDragging(null);
+                        setOver(null);
+                      }}
+                    />
+                  ))}
+                {!collapsed && g.folder && g.list.length === 0 && (
+                  <p className="m-0 px-2 pt-0.5 pb-2 pl-8 text-x13 text-ink-quaternary">Drag bots here</p>
+                )}
+              </div>
+            );
+          })}
           {groups.length === 0 && (
             <p className="px-3 py-8 text-center text-x13 text-ink-tertiary">
               {q ? `No bots match “${query.trim()}”` : "You're all caught up"}
@@ -207,7 +279,11 @@ function Row({
   unread,
   pinned,
   activity,
+  folders,
   onSelect,
+  onNewFolder,
+  onDragStart,
+  onDragEnd,
 }: {
   bot: Bot;
   primary: boolean;
@@ -215,8 +291,13 @@ function Row({
   unread: boolean;
   pinned: boolean;
   activity?: Activity;
+  folders: Folder[];
   onSelect: (id: string) => void;
+  onNewFolder: () => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
 }) {
+  const home = folders.find((f) => f.botIds.includes(bot.id));
   const state = useMascotState(bot.id);
   const doing = DOING[state];
   const line =
@@ -239,6 +320,13 @@ function Row({
           <button
             onClick={() => onSelect(bot.id)}
             aria-current={active || undefined}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData("text/ownbot-bot", bot.id);
+              e.dataTransfer.effectAllowed = "move";
+              onDragStart();
+            }}
+            onDragEnd={onDragEnd}
             className="group relative flex w-full items-center gap-2.5 rounded-[12px] px-2 py-2 text-left outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)] data-[popup-open]:bg-hover"
           />
         }
@@ -327,6 +415,42 @@ function Row({
               )}
               {unread ? "Mark as read" : "Mark as unread"}
             </ContextMenu.Item>
+            <ContextMenu.SubmenuRoot>
+              <ContextMenu.SubmenuTrigger className={ITEM}>
+                <FolderIcon size={15} className="text-ink-secondary" />
+                Move to folder
+                <CaretRightIcon size={11} weight="bold" className="ml-auto text-ink-tertiary" />
+              </ContextMenu.SubmenuTrigger>
+              <ContextMenu.Portal>
+                <ContextMenu.Positioner className="z-40" sideOffset={4} alignOffset={-5}>
+                  <ContextMenu.Popup className="popover flex max-h-[320px] w-[200px] flex-col gap-0.5 overflow-y-auto rounded-[14px] bg-elevated p-[5px] text-x14 shadow-[var(--shadow-popover)] outline-none">
+                    {folders.map((f) => (
+                      <ContextMenu.Item
+                        key={f.id}
+                        className={ITEM}
+                        disabled={home?.id === f.id}
+                        onClick={() => moveToFolder(bot.id, f.id)}
+                      >
+                        <FolderIcon size={15} className="text-ink-secondary" />
+                        <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                        {home?.id === f.id && <span className="text-x13 text-ink-tertiary">Here</span>}
+                      </ContextMenu.Item>
+                    ))}
+                    {folders.length > 0 && <div className="mx-2 my-1 h-px bg-active" />}
+                    <ContextMenu.Item className={ITEM} onClick={onNewFolder}>
+                      <FolderPlusIcon size={15} className="text-ink-secondary" />
+                      New folder
+                    </ContextMenu.Item>
+                    {home && (
+                      <ContextMenu.Item className={ITEM} onClick={() => moveToFolder(bot.id, null)}>
+                        <FolderMinusIcon size={15} className="text-ink-secondary" />
+                        Remove from {home.name}
+                      </ContextMenu.Item>
+                    )}
+                  </ContextMenu.Popup>
+                </ContextMenu.Positioner>
+              </ContextMenu.Portal>
+            </ContextMenu.SubmenuRoot>
             {!primary && (
               <>
                 <div className="mx-2 my-1 h-px bg-active" />
@@ -385,5 +509,86 @@ export function RailButton({
     >
       {children}
     </button>
+  );
+}
+
+// A folder's title: click to fold it, double-click or right-click to rename,
+// and Delete puts its Bots back in the main list.
+function FolderHeader({
+  folder,
+  count,
+  collapsed,
+  renaming,
+  onRenameStart,
+  onRenameEnd,
+}: {
+  folder: Folder;
+  count: number;
+  collapsed: boolean;
+  renaming: boolean;
+  onRenameStart: () => void;
+  onRenameEnd: () => void;
+}) {
+  if (renaming)
+    return (
+      <div className="flex h-8 items-center gap-1.5 px-2 pt-1">
+        <FolderIcon size={13} className="shrink-0 text-ink-tertiary" />
+        <input
+          autoFocus
+          defaultValue={folder.name}
+          aria-label="Folder name"
+          onFocus={(e) => e.target.select()}
+          onBlur={(e) => {
+            const v = e.target.value.trim();
+            if (v && v !== folder.name) updateFolder(folder.id, { name: v });
+            onRenameEnd();
+          }}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              e.currentTarget.value = folder.name;
+              e.currentTarget.blur();
+            }
+          }}
+          className="h-6 min-w-0 flex-1 rounded-[6px] bg-elevated px-1.5 text-[12px] font-medium text-ink shadow-[0_0_0_1px_var(--c-accent-ring)] outline-none"
+        />
+      </div>
+    );
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger
+        render={
+          <button
+            onClick={() => updateFolder(folder.id, { collapsed: !folder.collapsed })}
+            onDoubleClick={onRenameStart}
+            aria-expanded={!collapsed}
+            className="group flex h-8 w-full items-center gap-1.5 rounded-[10px] px-2 pt-1 text-left text-[12px] font-medium text-ink-tertiary outline-none hover:text-ink-secondary focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)]"
+          />
+        }
+      >
+        <CaretRightIcon
+          size={10}
+          weight="bold"
+          className={`shrink-0 transition-transform duration-[var(--duration-fast)] ${collapsed ? "" : "rotate-90"}`}
+        />
+        <span className="min-w-0 truncate">{folder.name}</span>
+        {count > 0 && <span className="text-ink-quaternary">{count}</span>}
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Positioner className="z-40">
+          <ContextMenu.Popup className="popover flex w-[190px] flex-col gap-0.5 rounded-[14px] bg-elevated p-[5px] text-x14 shadow-[var(--shadow-popover)] outline-none">
+            <ContextMenu.Item className={ITEM} onClick={onRenameStart}>
+              <PencilSimpleIcon size={15} className="text-ink-secondary" />
+              Rename
+            </ContextMenu.Item>
+            <ContextMenu.Item className={`${ITEM} text-danger`} onClick={() => deleteFolder(folder.id)}>
+              <TrashIcon size={15} />
+              Delete folder
+            </ContextMenu.Item>
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
   );
 }

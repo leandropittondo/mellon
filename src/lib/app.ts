@@ -49,7 +49,8 @@ export const botStore = createStore(
     pinned: [] as string[],
     hidden: [] as string[],
     unread: [] as string[],
-    sections: [] as { id: string; name: string; botIds: string[] }[],
+    /** Folders in the list of Bots. A Bot sits in one folder at most. */
+    sections: [] as Folder[],
     /** App ids connected to the account. */
     connected: [] as string[],
     /** Accounts signed in per app. */
@@ -91,6 +92,42 @@ export function addAccount(appId: string, appName: string) {
     connected: s.connected.includes(appId) ? s.connected : [...s.connected, appId],
   }));
   return account;
+}
+
+export type Folder = { id: string; name: string; botIds: string[]; collapsed?: boolean };
+
+/** Creates a folder, optionally moving a Bot into it, and returns its id. */
+export function addFolder(botId?: string) {
+  const names = new Set(botStore.get().sections.map((f) => f.name));
+  let name = "New folder";
+  for (let n = 2; names.has(name); n++) name = `New folder ${n}`;
+  const id = crypto.randomUUID();
+  botStore.set((s) => ({
+    sections: [
+      ...s.sections.map((f) => (botId ? { ...f, botIds: f.botIds.filter((x) => x !== botId) } : f)),
+      { id, name, botIds: botId ? [botId] : [] },
+    ],
+  }));
+  return id;
+}
+
+export function updateFolder(id: string, patch: Partial<Folder>) {
+  botStore.set((s) => ({ sections: s.sections.map((f) => (f.id === id ? { ...f, ...patch } : f)) }));
+}
+
+/** Deletes a folder; its Bots go back to the main list. */
+export function deleteFolder(id: string) {
+  botStore.set((s) => ({ sections: s.sections.filter((f) => f.id !== id) }));
+}
+
+/** Moves a Bot into a folder, or out of every folder with null. */
+export function moveToFolder(botId: string, folderId: string | null) {
+  botStore.set((s) => ({
+    sections: s.sections.map((f) => {
+      const rest = f.botIds.filter((x) => x !== botId);
+      return f.id === folderId ? { ...f, botIds: [...rest, botId], collapsed: false } : { ...f, botIds: rest };
+    }),
+  }));
 }
 
 export function updateBot(id: string, patch: Partial<Bot>) {
