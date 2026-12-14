@@ -7,7 +7,8 @@ import type {
   BetaToolUnion,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { getApiKey } from "./apiKey";
-import { botStore, updateBot } from "./app";
+import { botStore, prefs, updateBot } from "./app";
+import { type ClaudeEvent, ClaudeCodeError, claudeStatus, runClaude, userText } from "./claudeCode";
 import type { Bot, Message } from "./bots";
 
 export const MODEL = "claude-opus-5-5";
@@ -178,14 +179,7 @@ export function history(messages: Message[]): BetaMessageParam[] {
   for (const m of messages) {
     if (m.pending || m.failed) continue;
     if (m.role === "user") {
-      const quoted = m.replyTo
-        ? messages.find((x) => x.id === m.replyTo)?.content
-        : undefined;
-      const lead = quoted ? `> ${quoted.replace(/\n/g, "\n> ")}\n\n` : "";
-      const files = m.attachments?.length
-        ? `\n\n[Attached: ${m.attachments.map((a) => a.name).join(", ")}]`
-        : "";
-      const text = (lead + m.content + files).trim();
+      const text = userText(m, messages);
       if (text) out.push({ role: "user", content: text });
       if (m.note) out.push({ role: "system", content: m.note });
     } else if (m.turns?.length) out.push(...(m.turns as BetaMessageParam[]));
@@ -195,20 +189,36 @@ export function history(messages: Message[]): BetaMessageParam[] {
   return out;
 }
 
-export async function reply({
-  botId,
-  messages,
-  signal,
-  onText,
-  onStep,
-}: {
+type ReplyArgs = {
   botId: string;
   /** The chat so far, ending with the user's new message. */
   messages: Message[];
   signal: AbortSignal;
   onText: (delta: string) => void;
   onStep: (step: Step) => void;
-}): Promise<{ turns: BetaMessageParam[]; refused: boolean; note?: string }> {
+};
+
+type ReplyResult = {
+  turns?: BetaMessageParam[];
+  refused: boolean;
+  note?: string;
+  /** The Claude Code session the reply was made in. */
+  session?: string;
+};
+
+export function reply(args: ReplyArgs): Promise<ReplyResult> {
+  return prefs.get().provider === "claude-code"
+    ? replyWithClaudeCode(args)
+    : replyWithApiKey(args);
+}
+
+async function replyWithApiKey({
+  botId,
+  messages,
+  signal,
+  onText,
+  onStep,
+}: ReplyArgs): Promise<ReplyResult> {
   const apiKey = (await getApiKey())?.trim();
   if (!apiKey) throw new MissingKeyError("No API key");
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
@@ -297,8 +307,136 @@ export async function reply({
   return { turns, refused: false, note };
 }
 
+// Claude Code's own tools, by the names its output uses.
+function claudeStep(name: string, input?: unknown): Step | null {
+  const i = (input ?? {}) as { query?: string; url?: string };
+  if (name === "WebSearch")
+    return {
+      kind: "searching",
+      text: i.query ? `Searching the web for “${quote(i.query)}”…` : "Searching the web…",
+    };
+  if (name === "WebFetch") {
+    let host = i.url ?? "";
+    try {
+      host = new URL(host).host;
+    } catch {
+      // keep the raw text
+    }
+    return { kind: "searching", text: host ? `Visiting ${host}…` : "Reading a page…" };
+  }
+  if (name.endsWith("__remember"))
+    return { kind: "remembering", text: "Saving to its memory…" };
+  if (name.endsWith("__forget"))
+    return { kind: "remembering", text: "Updating its memory…" };
+  return null;
+}
+
+async function replyWithClaudeCode({
+  botId,
+  messages,
+  signal,
+  onText,
+  onStep,
+}: ReplyArgs): Promise<ReplyResult> {
+  const bot = botStore.get().bots.find((b) => b.id === botId);
+  if (!bot) throw new Error("Bot not found");
+  const status = await claudeStatus();
+  if (status && !status.installed) throw new ClaudeCodeMissing();
+  if (status && !status.loggedIn) throw new ClaudeCodeSignedOut();
+
+  const last = messages[messages.length - 1];
+  const earlier = messages.slice(0, -1).filter((m) => !m.pending && !m.failed);
+  // Continue the Claude Code session of the latest reply. Without one (first
+  // message, or the chat was edited) start a new session that gets the chat so
+  // far as text.
+  const prev = [...earlier].reverse().find((m) => m.role === "assistant");
+  const resume = !!prev?.session;
+  const session = prev?.session ?? crypto.randomUUID();
+  let prompt = userText(last, messages);
+  if (!resume && earlier.length) {
+    const lines = earlier
+      .map((m) => {
+        const text = m.role === "user" ? userText(m, messages) : m.content.trim();
+        return text ? `${m.role === "user" ? "User" : "You"}: ${text}` : "";
+      })
+      .filter(Boolean);
+    prompt = `The chat so far:\n\n${lines.join("\n\n")}\n\nThe user's new message:\n\n${prompt}`;
+  }
+
+  onStep({ kind: "thinking" });
+  let wrote = false;
+  let gap = false;
+  let failure: string | null = null;
+  const onEvent = (e: ClaudeEvent) => {
+    if (e.type === "stream_event" && e.event) {
+      const ev = e.event;
+      if (ev.type === "content_block_start" && ev.content_block?.type === "tool_use") {
+        const step = claudeStep(ev.content_block.name ?? "");
+        if (step) onStep(step);
+        if (wrote) gap = true;
+      }
+      if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
+        if (!wrote) onStep({ kind: "writing" });
+        if (gap) onText("\n\n");
+        gap = false;
+        wrote = true;
+        onText(ev.delta.text);
+      }
+    } else if (e.type === "assistant") {
+      for (const block of e.message?.content ?? []) {
+        if (block.type !== "tool_use" || !block.name) continue;
+        const step = claudeStep(block.name, block.input);
+        if (step) onStep(step);
+        const tool = block.name.match(/^mcp__ownbot__(remember|forget)$/)?.[1];
+        if (tool) runTool(botId, tool, block.input);
+      }
+    } else if (e.type === "user" && wrote) {
+      onStep({ kind: "thinking" });
+    } else if (e.type === "result" && (e.is_error || e.subtype !== "success")) {
+      failure = e.result || e.subtype || "Claude Code stopped.";
+    }
+  };
+  await runClaude({
+    prompt,
+    system: `${SYSTEM}\n\n${profileNote(bot)}`,
+    sessionId: session,
+    resume,
+    signal,
+    onEvent,
+  });
+  if (failure && !signal.aborted) throw new ClaudeCodeError(failure);
+  return { refused: false, session };
+}
+
+class ClaudeCodeMissing extends Error {}
+class ClaudeCodeSignedOut extends Error {}
+
+/** True when the fix is in Settings: no key, or Claude Code not ready. */
+export function needsSetup(e: unknown) {
+  return (
+    e instanceof MissingKeyError ||
+    e instanceof ClaudeCodeMissing ||
+    e instanceof ClaudeCodeSignedOut
+  );
+}
+
 /** A failed reply, in words for the chat. */
 export function friendlyError(e: unknown): string {
+  if (e instanceof ClaudeCodeMissing)
+    return "Claude Code isn't installed on this computer. See Settings, under Bot.";
+  if (e instanceof ClaudeCodeSignedOut)
+    return "Claude Code is signed out. Sign in from Settings, under Bot.";
+  if (e instanceof ClaudeCodeError) {
+    if (!/limit/i.test(e.message)) return `Claude Code stopped: ${e.message}`;
+    // Claude Code reports a plan limit as "...limit reached|<reset, in seconds>".
+    const reset = Number(e.message.match(/\|(\d{9,})/)?.[1]);
+    const at = reset
+      ? new Date(reset * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })
+      : null;
+    return at
+      ? `You've reached your Claude plan's usage limit. It resets ${at}.`
+      : "You've reached your Claude plan's usage limit. Try again later.";
+  }
   if (e instanceof MissingKeyError)
     return "I need an Anthropic API key before I can reply. Add one in Settings, under Bot.";
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError)

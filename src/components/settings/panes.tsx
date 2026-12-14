@@ -15,6 +15,7 @@ import { Menu } from "@base-ui/react/menu";
 import { useEffect, useState } from "react";
 import { prefs, type Rule, type VaultItem } from "../../lib/app";
 import { apiKeyHint, deleteApiKey, saveApiKey } from "../../lib/apiKey";
+import { claudeStatus, type ClaudeStatus } from "../../lib/claudeCode";
 import { useStore } from "../../lib/store";
 import { useTheme, type ThemePref } from "../../lib/theme";
 import { Button } from "../ui/Button";
@@ -1059,10 +1060,25 @@ function ApiKeySection() {
       toast("Couldn't remove the key", { description: String(e) });
     }
   }
+  const [provider, setProvider] = usePref("provider");
   const showInput = hint === null || editing;
   return (
     <Section title="Model">
       <Card>
+        <Row label="Reply with">
+          <Select
+            label="Reply with"
+            value={provider}
+            onChange={(v) => setProvider(v as typeof provider)}
+            options={[
+              { value: "claude-code", label: "Your Claude plan" },
+              { value: "api-key", label: "Anthropic API key" },
+            ]}
+          />
+        </Row>
+        {provider === "claude-code" ? (
+          <ClaudeCodePanel />
+        ) : (
         <div className="mx-4 flex flex-col gap-2 py-3">
           <div className="flex flex-col gap-0.5">
             <span className="text-x15">Anthropic API key</span>
@@ -1113,7 +1129,66 @@ function ApiKeySection() {
             </div>
           )}
         </div>
+        )}
       </Card>
     </Section>
+  );
+}
+
+// Status of the person's own Claude Code. Signing in happens in their
+// terminal, on Anthropic's page; Ownbot only reads whether it is ready.
+function ClaudeCodePanel() {
+  const [status, setStatus] = useState<ClaudeStatus | null | undefined>(undefined);
+  const check = () => {
+    setStatus(undefined);
+    claudeStatus().then(setStatus, () => setStatus(null));
+  };
+  useEffect(check, []);
+  const plan = status?.plan ? status.plan[0].toUpperCase() + status.plan.slice(1) : null;
+  let line: React.ReactNode = "Checking Claude Code…";
+  let ready = false;
+  if (status === null)
+    line = "Replies with your Claude plan work in the desktop app.";
+  else if (status && !status.installed)
+    line = (
+      <>
+        Claude Code isn't installed. Install it from{" "}
+        <a className="text-accent underline" href="https://claude.com/claude-code" target="_blank" rel="noreferrer">
+          claude.com/claude-code
+        </a>
+        , then check again.
+      </>
+    );
+  else if (status && !status.loggedIn)
+    line = (
+      <>
+        Claude Code is signed out. In Terminal, run <code className="font-mono">claude auth login</code>, then check again.
+      </>
+    );
+  else if (status) {
+    ready = true;
+    line =
+      status.authMethod === "claude.ai"
+        ? `Claude Code is signed in${plan ? ` with your ${plan} plan` : ""}`
+        : "Claude Code is signed in";
+  }
+  return (
+    <div className="mx-4 flex flex-col gap-2 py-3">
+      <span className="text-x13 text-ink-tertiary">
+        Your Bots reply through Claude Code on this computer, using your own Claude sign-in. Ownbot never sees it.
+        Replies count toward your plan's usage limits.
+      </span>
+      <div className="flex items-center gap-2">
+        <div
+          className={`flex min-h-9 flex-1 items-center gap-2 rounded-[10px] px-3 py-1.5 text-x14 ${
+            ready ? "bg-accent-soft text-accent" : "bg-secondary text-ink-secondary"
+          }`}
+        >
+          {ready && <CheckCircleIcon size={16} className="shrink-0" />}
+          <span>{line}</span>
+        </div>
+        <Button onClick={check}>Check again</Button>
+      </div>
+    </div>
   );
 }

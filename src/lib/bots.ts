@@ -115,6 +115,9 @@ export type Message = {
   /** The model turns this reply was made of (text, reasoning, tool calls), replayed
    * as they are in later requests. Dropped when the reply is edited. */
   turns?: unknown[];
+  /** On a reply made with Claude Code: its session, continued by the next reply.
+   * Dropped when the chat is edited. */
+  session?: string;
   /** On a user message: the note about the Bot (name, role, memory) sent with it. */
   note?: string;
   /** A reply that did not come through; left out of what the model sees. */

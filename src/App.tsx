@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { AnimatePresence } from "motion/react";
 import { type Attachment, type Chat, type Message } from "./lib/bots";
-import { friendlyError, MissingKeyError, reply, type Step } from "./lib/agent";
+import { friendlyError, needsSetup, reply, type Step } from "./lib/agent";
 import { migrateApiKey } from "./lib/apiKey";
 import { FileViewer } from "./components/chat/Attachments";
 import { DropZone } from "./components/chat/DropZone";
@@ -320,11 +320,13 @@ export default function App() {
     onEdit: (id: string, text: string) =>
       update(chatId, (ms) =>
         ms.map((x) =>
-          x.id === id ? { ...x, content: text, editedAt: Date.now(), turns: undefined } : { ...x, turns: undefined },
+          x.id === id
+            ? { ...x, content: text, editedAt: Date.now(), turns: undefined, session: undefined }
+            : { ...x, turns: undefined, session: undefined },
         ),
       ),
     onDelete: (id: string) =>
-      update(chatId, (ms) => ms.filter((x) => x.id !== id).map((x) => ({ ...x, turns: undefined }))),
+      update(chatId, (ms) => ms.filter((x) => x.id !== id).map((x) => ({ ...x, turns: undefined, session: undefined }))),
     onOpenAttachment: setViewing,
   };
 
@@ -387,7 +389,7 @@ export default function App() {
     let outcome: "finished" | "failed" | "idle" = "finished";
     let written = "";
     try {
-      const { turns, refused, note } = await reply({
+      const { turns, refused, note, session } = await reply({
         botId,
         messages: [...prior, userMsg],
         signal: ctrl.signal,
@@ -406,7 +408,7 @@ export default function App() {
         outcome = "failed";
         patch((x) => ({ content: x.content || "I can't help with that one.", failed: true }));
       } else {
-        patch({ turns });
+        patch({ turns, session });
         // The note joins the conversation only once a reply was built on it.
         if (note) update(chatId, (m) => m.map((x) => (x.id === userMsg.id ? { ...x, note } : x)));
       }
@@ -417,8 +419,8 @@ export default function App() {
         outcome = "failed";
         const why = friendlyError(e);
         patch((x) => ({ content: x.content ? `${x.content}\n\n_${why}_` : why, failed: true }));
-        if (e instanceof MissingKeyError)
-          toast("Add an API key to get replies", {
+        if (needsSetup(e))
+          toast("Set up replies in Settings", {
             action: { label: "Open Settings", onClick: () => openSettings("bot") },
           });
       }
