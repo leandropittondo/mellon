@@ -97,10 +97,14 @@ export type Chat = {
   messages: Message[];
   /** Hidden from the tabs and the list, kept under Archived. */
   archived?: boolean;
+  /** Messages that wait for the reply in progress, in order. */
+  queue?: QueuedMessage[];
+  /** The waiting messages stay put until the user lets them go: the reply before
+   * them was stopped or failed. */
+  held?: boolean;
 };
 
-/** What the person sends, before it is in the chat. */
-export type NewMessage = { id: string; content: string; attachments?: Attachment[]; replyTo?: string };
+export type QueuedMessage = { id: string; content: string; attachments?: Attachment[]; replyTo?: string };
 
 export type Message = {
   id: string;

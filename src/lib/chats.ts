@@ -1,5 +1,5 @@
 import { botStore } from "./app";
-import { type Attachment, type Chat, type Message, preview } from "./bots";
+import { type Attachment, type Chat, type Message, preview, type QueuedMessage } from "./bots";
 import { createCollection } from "./db";
 import { mapAttachments, pruneFiles, restoreFiles, withoutFileData } from "./images";
 import { createStore } from "./store";
@@ -24,6 +24,7 @@ function settled(saved: Chat): Chat {
   const c = mapAttachments(saved, (a) => (a.url?.startsWith("blob:") ? { ...a, url: undefined } : a));
   return {
     ...c,
+    held: !!c.queue?.length,
     messages: c.messages
       // A reply cut off by a quit is kept as far as it got.
       .filter((m) => !(m.pending && !m.content))
@@ -81,6 +82,12 @@ export const rewrite = (chatId: string, fn: (messages: Message[]) => Message[]) 
   chats.update(chatId, (c) => {
     const messages = fn(c.messages).map((m) => ({ ...m, turns: undefined, session: undefined }));
     return { ...c, messages };
+  });
+
+export const updateQueue = (chatId: string, fn: (q: QueuedMessage[]) => QueuedMessage[]) =>
+  chats.update(chatId, (c) => {
+    const queue = fn(c.queue ?? []);
+    return { ...c, queue: queue.length ? queue : undefined, held: queue.length ? c.held : undefined };
   });
 
 /** When something last happened in a chat. */

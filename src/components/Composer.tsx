@@ -15,7 +15,7 @@ import {
   XIcon,
   ArrowBendUpLeftIcon,
 } from "@phosphor-icons/react";
-import { preview, type Attachment, type Bot, type Message } from "../lib/bots";
+import { preview, type Attachment, type Bot, type Message, type QueuedMessage } from "../lib/bots";
 import { AttachmentChip } from "./chat/Attachments";
 import { ui, prefs } from "../lib/app";
 import { DictationBar } from "./chat/Dictation";
@@ -68,6 +68,12 @@ type Props = {
   busy: boolean;
   /** Another window is replying in this chat. */
   elsewhere?: boolean;
+  /** Messages that wait for the reply in progress. */
+  queue?: QueuedMessage[];
+  /** They wait for the person to let them go. */
+  held?: boolean;
+  onUnqueue: (id: string) => void;
+  onContinue: () => void;
   onSend: (text: string, attachments: Attachment[]) => void;
   onStop: () => void;
   replyTo?: Message | null;
@@ -95,6 +101,10 @@ export function Composer({
   replyTo,
   onCancelReply,
   elsewhere = false,
+  queue = [],
+  held = false,
+  onUnqueue,
+  onContinue,
 }: Props) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [dictating, setDictating] = useState(false);
@@ -235,13 +245,13 @@ export function Composer({
   }
 
   function submit() {
-    const { busy, elsewhere, onSend } = stateRef.current;
+    const { elsewhere, onSend } = stateRef.current;
     // Key handlers keep the submit from the editor's first render, so read the
     // live editor from a ref instead of the closure.
     const editor = editorRef.current;
     const text = editor?.getText({ blockSeparator: "\n" }).trim() ?? "";
     const atts = attRef.current;
-    if ((!text && !atts.length) || busy) return;
+    if (!text && !atts.length) return;
     if (elsewhere) {
       toast(`${bot.name} is replying in its own window`);
       return;
@@ -254,7 +264,9 @@ export function Composer({
   const hasAtt = attachments.length > 0;
   const topH = (replyTo ? REPLY_H : 0) + (hasAtt ? CHIPS_H : 0);
   const isExpanded = expanded || topH > 0;
+  // While a reply is on its way, a message can still go: it waits its turn.
   const canSend = hasText || hasAtt;
+  const stops = busy && !canSend;
   const height = isExpanded ? 10 + topH + textHeight + 46 : COMPACT_HEIGHT;
 
   return (
@@ -264,6 +276,7 @@ export function Composer({
       className="composer-dock pointer-events-none absolute inset-x-0 px-6 pb-4"
       style={{ bottom: home ? HOME_BOTTOM : "0%" }}
     >
+      {queue.length > 0 && <Queue items={queue} held={held} onRemove={onUnqueue} onContinue={onContinue} />}
       <div
         className="composer-frame pointer-events-auto relative mx-auto max-w-[768px]"
         data-snap={snapHeight ? "height" : undefined}
@@ -384,10 +397,16 @@ export function Composer({
             >
               <MicrophoneIcon size={16} weight="fill" />
             </button>
+            {busy && canSend && (
+              <button aria-label="Stop" title="Stop (Esc)" onClick={onStop} className="composer-secondary">
+                <StopIcon size={14} weight="fill" />
+              </button>
+            )}
             <button
-              aria-label={busy ? "Stop" : "Send message"}
-              disabled={!busy && !canSend}
-              onClick={busy ? onStop : submit}
+              aria-label={stops ? "Stop" : busy ? "Send after this reply" : "Send message"}
+              title={busy && canSend ? "Send after this reply" : undefined}
+              disabled={!stops && !canSend}
+              onClick={stops ? onStop : submit}
               className="composer-cta disabled:opacity-40"
               style={
                 {
@@ -398,19 +417,49 @@ export function Composer({
             >
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.span
-                  key={busy ? "stop" : "send"}
+                  key={stops ? "stop" : "send"}
                   initial={{ opacity: 0, scale: 0.6, filter: "blur(2px)" }}
                   animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
                   exit={{ opacity: 0, scale: 0.6, filter: "blur(2px)" }}
                   transition={{ duration: 0.15 }}
                   className="flex"
                 >
-                  {busy ? <StopIcon size={14} weight="fill" /> : <ArrowUpIcon size={16} weight="bold" />}
+                  {stops ? <StopIcon size={14} weight="fill" /> : <ArrowUpIcon size={16} weight="bold" />}
                 </motion.span>
               </AnimatePresence>
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// Messages that wait for the reply in progress, above the field.
+function Queue({ items, held, onRemove, onContinue }: { items: QueuedMessage[]; held: boolean; onRemove: (id: string) => void; onContinue: () => void }) {
+  return (
+    <div className="pointer-events-auto mx-auto mb-2 flex max-w-[768px] flex-col rounded-[16px] bg-elevated p-1.5 text-x13 shadow-[var(--shadow-composer)]" aria-label="Waiting messages">
+      <div className="flex h-7 items-center justify-between pr-1 pl-2 text-ink-tertiary">
+        <span>{held ? "Not sent yet" : "Next"}</span>
+        {held && (
+          <button onClick={onContinue} className="h-6 rounded-full bg-ink px-2.5 font-medium text-on-ink transition-colors hover:bg-ink-hover">
+            Send
+          </button>
+        )}
+      </div>
+      <div className="max-h-[120px] overflow-y-auto">
+        {items.map((m) => (
+          <div key={m.id} className="flex h-7 items-center gap-2 rounded-[10px] pr-1 pl-2 hover:bg-hover">
+            <span className="min-w-0 flex-1 truncate text-ink">{preview(m.content) || m.attachments?.map((a) => a.name).join(", ")}</span>
+            <button
+              aria-label="Remove this message"
+              onClick={() => onRemove(m.id)}
+              className="flex size-5 items-center justify-center rounded-full text-ink-tertiary hover:bg-hover hover:text-ink"
+            >
+              <XIcon size={11} weight="bold" />
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );

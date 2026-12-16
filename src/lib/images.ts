@@ -14,9 +14,9 @@ export const MAX_IMAGES = 20;
 
 export const isImage = (a: Attachment) => a.type.startsWith("image/");
 
-/** Every attachment of these chats. */
+/** Every attachment of these chats, those of waiting messages included. */
 const attached = (chats: Chat[]) =>
-  chats.flatMap((c) => c.messages).flatMap((m) => m.attachments ?? []);
+  chats.flatMap((c) => [...c.messages, ...(c.queue ?? [])]).flatMap((m) => m.attachments ?? []);
 
 /** What is known to be saved. */
 const stored = new Set<string>();
@@ -169,7 +169,9 @@ export function withoutFileData(chat: Chat): Chat {
 }
 
 export function mapAttachments(c: Chat, fn: (a: Attachment) => Attachment): Chat {
-  return { ...c, messages: c.messages.map((m) => (m.attachments?.length ? { ...m, attachments: m.attachments.map(fn) } : m)) };
+  const map = <M extends { attachments?: Attachment[] }>(m: M): M =>
+    m.attachments?.length ? { ...m, attachments: m.attachments.map(fn) } : m;
+  return { ...c, messages: c.messages.map(map), ...(c.queue ? { queue: c.queue.map(map) } : {}) };
 }
 
 /** After a restart: gives saved images and voice memos an address to show

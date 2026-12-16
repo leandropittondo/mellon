@@ -13,7 +13,7 @@ import { ManageBotDialog } from "./components/apps/ManageBotDialog";
 import { botStore, openSettings, prefs, ui } from "./lib/app";
 import { chats, lastAt, rewrite, running, updateMessage } from "./lib/chats";
 import { useCollection } from "./lib/db";
-import { busyElsewhere, send, stop } from "./lib/runs";
+import { busyElsewhere, next, send, stop, unqueue } from "./lib/runs";
 import { useStore } from "./lib/store";
 import { closeTab, openChat, pickBot, selectBot, toggleRail, view, walk } from "./lib/view";
 import { SettingsDialog } from "./components/settings/SettingsDialog";
@@ -283,6 +283,10 @@ export default function App() {
               home={home}
               busy={busy}
               elsewhere={busyElsewhere(chatId)}
+              queue={chat?.queue}
+              held={!!chat?.held && !busy}
+              onUnqueue={(id) => chatId && unqueue(chatId, id)}
+              onContinue={() => chatId && next(chatId)}
               onSend={sendNow}
               onStop={() => stop(chatId)}
               replyTo={replyTo}

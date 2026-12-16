@@ -1,14 +1,14 @@
 import { toast } from "../components/ui/Toast";
 import { friendlyError, needsSetup, reply, type Step } from "./agent";
 import { botStore, openSettings } from "./app";
-import type { Attachment, Message, NewMessage } from "./bots";
-import { chats, isRunning, running, updateMessage } from "./chats";
+import type { Attachment, Message, QueuedMessage } from "./bots";
+import { chats, isRunning, running, updateMessage, updateQueue } from "./chats";
 import { keepAttachment } from "./images";
 import { getMascot, setMascot } from "./mascot";
 import { addTab, isOnScreen, openChat, view } from "./view";
 
 // Sends messages and runs the replies. Each chat has one reply at a time, and
-// different chats reply at the same time.
+// different chats reply at the same time. Messages sent meanwhile wait in line.
 
 export type Outcome = { kind: "finished" | "failed" | "stopped"; text: string };
 
@@ -28,7 +28,11 @@ export function send(botId: string, text: string, attachments: Attachment[] = []
   }
   // Saved right away, so a file stays in the chat even if the reply fails.
   for (const a of attachments) keepAttachment(a).catch((e) => console.warn("Could not keep", a.name, e));
-  void run(chatId, { id: crypto.randomUUID(), content: text, attachments, replyTo });
+  const m: QueuedMessage = { id: crypto.randomUUID(), content: text, attachments, replyTo };
+  if (isRunning(chatId) || chats.get(chatId)?.queue) {
+    updateQueue(chatId, (q) => [...q, m]);
+    if (!isRunning(chatId)) next(chatId);
+  } else void run(chatId, m);
 }
 
 export function newChat(botId: string, title: string) {
@@ -39,10 +43,21 @@ export function newChat(botId: string, title: string) {
 
 export const stop = (chatId: string | undefined) => chatId && running.get().chats[chatId]?.stop();
 
+/** Sends the first message in line, and the rest after it. */
+export function next(chatId: string) {
+  const [first] = chats.get(chatId)?.queue ?? [];
+  if (!first || isRunning(chatId)) return;
+  chats.update(chatId, { held: undefined });
+  updateQueue(chatId, (q) => q.slice(1));
+  void run(chatId, first);
+}
+
+export const unqueue = (chatId: string, id: string) => updateQueue(chatId, (q) => q.filter((m) => m.id !== id));
+
 const others = (botId: string) => Object.values(running.get().chats).filter((r) => r.botId === botId);
 
 /** Runs one message to its reply. Never fails: the outcome says how it went. */
-export async function run(chatId: string, message: NewMessage): Promise<Outcome> {
+export async function run(chatId: string, message: QueuedMessage): Promise<Outcome> {
   const chat = chats.get(chatId);
   if (!chat || isRunning(chatId)) return { kind: "failed", text: "" };
   const { botId } = chat;
@@ -145,6 +160,11 @@ export async function run(chatId: string, message: NewMessage): Promise<Outcome>
   if (others(botId).length) setMascot(botId, "thinking");
   else setMascot(botId, kind === "finished" || kind === "failed" ? (waits ? "alerting" : kind) : "idle");
 
+  const queue = chats.get(chatId)?.queue;
+  if (queue) {
+    if (kind === "finished") next(chatId);
+    else chats.update(chatId, { held: true });
+  }
   return { kind, text: written };
 }
 
