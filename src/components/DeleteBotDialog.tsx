@@ -1,4 +1,5 @@
 import { botStore, ui } from "../lib/app";
+import { closeBrowser } from "../lib/browser";
 import { chats } from "../lib/chats";
 import { library, removeFromLibrary } from "../lib/library";
 import { routines } from "../lib/routines";
@@ -18,6 +19,7 @@ function removeAll(id: string) {
   skills.remove(...skills.all().filter((x) => x.botId === id).map((x) => x.id));
   chats.remove(...mine.map((c) => c.id));
   library.all().filter((x) => x.botId === id).forEach((x) => void removeFromLibrary(x.id));
+  closeBrowser(id).catch(console.warn);
 }
 
 // One confirmation for every way to delete a Bot: right-click in the crew,

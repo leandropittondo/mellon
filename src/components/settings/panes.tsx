@@ -220,7 +220,7 @@ export function PermissionsPane() {
 
 const MODES = {
   auto: "Each action is checked, and you are asked when it sends, deletes, pays or changes something important",
-  always: "You are asked before every action in an app",
+  always: "You are asked before every action in an app or on a website",
   never: "Your Bots act without asking, except for what is under Ask first",
 };
 

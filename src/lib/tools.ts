@@ -1,6 +1,7 @@
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { Api } from "./api";
 import { botStore, updateBot } from "./app";
+import { useBrowser } from "./browser";
 import { chartPage, readChart } from "./chart";
 import { chats, searchChats, updateMessage } from "./chats";
 import { runComputerTask, readTask } from "./computer";
@@ -325,6 +326,31 @@ const LIST: Tool[] = [
       updateMessage(chatId, messageId, (m) => ({ attachments: [...(m.attachments ?? []), file] }));
       return yes("The chart shows under your reply. Say what it means; don't list its numbers again.");
     },
+  },
+  {
+    name: "browser",
+    description:
+      "Your own web browser, for sites where you have to do something or read what a search can't: open pages, click, fill in forms. To only find information, search the web instead. It keeps its sign-ins between chats. Pages come as text where everything you can use has a number, like [12 button \"Next\"]. Each action returns the page after it, with new numbers. The user is asked before anything that sends, buys or deletes. For a sign-in, a code, a card or a robot check, use hand_over: the user does it in the window.",
+    properties: {
+      action: { type: "string", enum: ["open", "snapshot", "click", "type", "press", "scroll", "back", "hand_over"] },
+      url: string("For open."),
+      element: { type: "integer", description: "For click and type: the number." },
+      text: string("For type: what the field will have instead of what it has now, or the option of a select."),
+      enter: { type: "boolean", description: "For type: press Enter after." },
+      key: string("For press: Enter, Escape, Tab, ArrowDown or ArrowUp."),
+      from: { type: "integer", description: "For snapshot and scroll: character to start at, on a long page." },
+      reason: string("For hand_over: what the user has to do, in their language."),
+    },
+    required: ["action"],
+    run: (i, { botId, api, signal, onStep, say }) =>
+      useBrowser(botId, i, {
+        api,
+        signal,
+        onStep: (line) => {
+          const text = line(say);
+          onStep({ kind: text === say.waiting ? "asking" : "searching", text });
+        },
+      }),
   },
   {
     name: "use_computer",

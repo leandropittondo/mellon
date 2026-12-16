@@ -5,7 +5,8 @@ import { notify } from "./desktop";
 import { isTauri } from "./tauri";
 
 // When the Bot stops and asks: the review mode and the rules in Settings,
-// under Permissions, for everything it does in apps and on this Mac.
+// under Permissions, for everything it does in apps, in its browser and on
+// this Mac.
 
 /** `image` shows what a button without a name looks like. */
 export type Ask = { title: string; detail: string; allow: string; image?: string; answer: (ok: boolean) => void };

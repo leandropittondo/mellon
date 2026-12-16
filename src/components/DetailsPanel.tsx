@@ -1,13 +1,15 @@
 import { motion } from "motion/react";
 import { Menu } from "@base-ui/react/menu";
 import { Tabs } from "@base-ui/react/tabs";
-import { ClockIcon, DotsThreeIcon, GearSixIcon, XIcon } from "@phosphor-icons/react";
+import { BrowserIcon, ClockIcon, DotsThreeIcon, GearSixIcon, XIcon } from "@phosphor-icons/react";
 import type { Attachment, Bot } from "../lib/bots";
+import { showBrowser } from "../lib/browser";
 import { running } from "../lib/chats";
 import { useCollection } from "../lib/db";
 import { ui } from "../lib/app";
 import { describe, nextRun, type Routine, routines, runRoutine, setEnabled } from "../lib/routines";
 import { useStore } from "../lib/store";
+import { isTauri } from "../lib/tauri";
 import { goTo } from "../lib/view";
 import { BotAvatar } from "./BotAvatar";
 import { Library } from "./Library";
@@ -100,8 +102,22 @@ function Activity({ bot }: { bot: Bot }) {
           </p>
         )}
       </Section>
+
+      {isTauri && (
+        <Section title="Browser">
+          <Card as="button" className="h-11 w-full text-left" onClick={() => openBrowser(bot)}>
+            <BrowserIcon size={16} className="text-ink-secondary" />
+            <span className="text-x14">Show {bot.name}'s browser</span>
+          </Card>
+        </Section>
+      )}
     </div>
   );
+}
+
+async function openBrowser(bot: Bot) {
+  if (!(await showBrowser(bot.id).catch(() => false)))
+    toast(`${bot.name} has no page open`, { description: "Ask it to look at a website first" });
 }
 
 const RESULT = { told: "Last time it wrote to you", quiet: "Nothing new last time", failed: "Last time it failed", stopped: "Last time it was stopped" };

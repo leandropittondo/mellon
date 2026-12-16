@@ -1,5 +1,6 @@
 #[cfg(unix)]
 mod bridge;
+mod browser;
 mod claude;
 mod computer;
 mod db;
@@ -38,6 +39,7 @@ pub fn run() {
         .manage(claude::Runs::default())
         .manage(computer::Control::default())
         .manage(db::Db::default())
+        .manage(browser::Browsers::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_autostart::init(
@@ -71,6 +73,10 @@ pub fn run() {
             notify::notify,
             oauth::oauth_wait,
             oauth::oauth_cancel,
+            browser::browser_open,
+            browser::browser_eval,
+            browser::browser_show,
+            browser::browser_close,
             #[cfg(unix)]
             bridge::claude_answer
         ])
