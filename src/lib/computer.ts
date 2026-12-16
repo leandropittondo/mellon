@@ -10,6 +10,7 @@ import type { Api } from "./api";
 import type { StatusLine } from "./status";
 import { prefs, ui } from "./app";
 import { type ClaudeContent, ClaudeCodeError, type ClaudeTool, type ClaudeToolResult, runClaude } from "./claudeCode";
+import { call, isTauri } from "./tauri";
 
 // Computer use: the Bot sees and controls one app on this Mac, after the person
 // approves it. Each task runs in a conversation of its own, so its captures
@@ -22,13 +23,6 @@ const PLAN_RISK_MODEL = "claude-haiku-5-5";
 const MAX_ROUNDS = 50;
 const STOP_KEY = "Escape";
 const HALTED = "Not executed: an earlier computer action in this turn failed.";
-
-const isTauri = () => "__TAURI_INTERNALS__" in window;
-
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(cmd, args);
-}
 
 type AppInfo = { name: string; bundle: string; pid: number; blocked: boolean };
 type Capture = { data: string; width: number; height: number };
@@ -328,7 +322,7 @@ export async function runComputerTask(
   { signal, stop, onStep }: { signal: AbortSignal; stop: () => void; onStep: (line: StatusLine) => void },
 ): Promise<{ ok: boolean; result: string }> {
   const no = (result: string) => ({ ok: false, result });
-  if (!isTauri()) return no("Using apps works in the Ownbot desktop app only.");
+  if (!isTauri) return no("Using apps works in the Ownbot desktop app only.");
   if (!prefs.get().computerUse) return no("The user turned off using apps on this Mac. They can turn it on in Settings, under Permissions.");
   if (running) return no("Another task is using the computer. Try again when it is done.");
   running = true;

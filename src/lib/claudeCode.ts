@@ -1,11 +1,11 @@
 import type { Message } from "./bots";
 import type { ImageBlock } from "./images";
+import { isTauri } from "./tauri";
 
 // Replies through the person's own Claude Code, signed in with their Claude
 // plan. The desktop side runs the unmodified `claude` program; Ownbot only reads
 // its output and never touches the sign-in.
 
-const isTauri = () => "__TAURI_INTERNALS__" in window;
 
 export type ClaudeStatus = {
   installed: boolean;
@@ -17,7 +17,7 @@ export type ClaudeStatus = {
 export class ClaudeCodeError extends Error {}
 
 export async function claudeStatus(): Promise<ClaudeStatus | null> {
-  if (!isTauri()) return null;
+  if (!isTauri) return null;
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<ClaudeStatus>("claude_status");
 }
@@ -78,7 +78,7 @@ export async function runClaude({
   model?: string;
   effort?: "low" | "medium";
 }): Promise<void> {
-  if (!isTauri())
+  if (!isTauri)
     throw new ClaudeCodeError(
       "Replies with your Claude plan work in the desktop app only.",
     );
