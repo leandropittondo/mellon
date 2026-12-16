@@ -7,6 +7,7 @@ import type {
   BetaToolUseBlock,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { Api } from "./api";
+import type { StatusLine } from "./status";
 import { prefs, ui } from "./app";
 import { type ClaudeContent, ClaudeCodeError, type ClaudeTool, type ClaudeToolResult, runClaude } from "./claudeCode";
 
@@ -324,7 +325,7 @@ export async function runComputerTask(
   /** Null runs the task through Claude Code, with the person's plan. */
   api: Api | null,
   { app, task, control }: ComputerTask,
-  { signal, stop, onStep }: { signal: AbortSignal; stop: () => void; onStep: (text: string) => void },
+  { signal, stop, onStep }: { signal: AbortSignal; stop: () => void; onStep: (line: StatusLine) => void },
 ): Promise<{ ok: boolean; result: string }> {
   const no = (result: string) => ({ ok: false, result });
   if (!isTauri()) return no("Using apps works in the Ownbot desktop app only.");
@@ -343,7 +344,7 @@ export async function runComputerTask(
       return no("macOS doesn't let Ownbot control apps yet. The user has to turn it on in System Settings, Privacy & Security, Accessibility.");
 
     const name = found?.name ?? app;
-    onStep("Waiting for your OK…");
+    onStep((say) => say.waiting);
     const ok = await ask(
       {
         title: control ? `Let Bot use ${name}?` : `Let Bot look at ${name}?`,
@@ -361,7 +362,7 @@ export async function runComputerTask(
     close = await showHud(control ? `Bot is using ${name}` : `Bot is looking at ${name}`, stop);
     const info = await call<AppInfo>("computer_start", { app, pid: found?.pid ?? null, control });
     const first = await call<Capture>("computer_screenshot", { region: null });
-    onStep(control ? `Using ${info.name}…` : `Looking at ${info.name}…`);
+    onStep((say) => (control ? say.using(info.name) : say.looking(info.name)));
     const result = api
       ? await loop(api, info, task, control, first, signal, onStep)
       : await loopWithPlan(info, task, control, first, signal, onStep);
@@ -384,7 +385,7 @@ async function loop(
   control: boolean,
   first: Capture,
   signal: AbortSignal,
-  onStep: (text: string) => void,
+  onStep: (line: StatusLine) => void,
 ): Promise<string> {
   const messages: BetaMessageParam[] = [
     { role: "user", content: [{ type: "text", text: `The task: ${task}\n\nThe app now:` }, jpeg(first)] },
@@ -457,7 +458,7 @@ async function loopWithPlan(
   control: boolean,
   first: Capture,
   signal: AbortSignal,
-  onStep: (text: string) => void,
+  onStep: (line: StatusLine) => void,
 ): Promise<string> {
   const state: TaskState = { approved: null, front: false, size: first };
   const text = (text: string) => ({ type: "text" as const, text });
@@ -526,7 +527,7 @@ async function step(
   c: Pick<BetaToolUseBlock, "name" | "input">,
   state: TaskState,
   signal: AbortSignal,
-  onStep: (text: string) => void,
+  onStep: (line: StatusLine) => void,
 ): Promise<BetaToolResultBlockParam["content"]> {
   if (signal.aborted) throw new Error("Stopped by the user.");
   const input = (c.input ?? {}) as Input;
@@ -535,13 +536,13 @@ async function step(
 
   let image: string | undefined;
   const confirm = async (title: string, detail: string) => {
-    onStep("Waiting for your OK…");
+    onStep((say) => say.waiting);
     const ok = await ask({ title, detail, allow: "Allow", image }, signal);
     if (signal.aborted) throw new Error("Stopped by the user.");
     if (!ok) throw new Error("The user said no to this. Don't try to do it another way.");
     // Asking put Ownbot in front; the real pointer needs the app there.
     if (state.front) await call("computer_front");
-    onStep(`Using ${app.name}…`);
+    onStep((say) => say.using(app.name));
   };
   /** Asks before an action that is hard to undo, unless it was just approved. */
   const guard = async (what: string, risk: () => boolean | Promise<boolean>, label = "") => {

@@ -135,7 +135,7 @@ export function MessageRow({
   return (
     <motion.div
       {...messageEnter}
-      className={`msg-row flex flex-col ${isUser ? "items-end" : "items-start"}`}
+      className={`msg-row flex scroll-mt-16 flex-col ${isUser ? "items-end" : "items-start"}`}
     >
       {quoted && (
         <div
@@ -190,7 +190,8 @@ export function MessageRow({
           <div className="prose-chat min-w-0 max-w-[640px] py-[7px]">
             {m.content && (
               <ReactMarkdown
-                remarkPlugins={[remarkGfm, remarkMath]}
+                // A single $ is a price, not math; formulas use $$.
+                remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
                 rehypePlugins={[rehypeKatex]}
               >
                 {m.content}

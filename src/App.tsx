@@ -379,23 +379,25 @@ export default function App() {
     // The message leaves first; the Bot starts thinking once it has it.
     setMascot(botId, "sending");
     const sent = window.setTimeout(() => setMascot(botId, "thinking"), 450);
-    // A generic "Thinking…" waits a moment, so quick replies don't flash it.
+    // "Thinking…" and "Writing…" wait a moment, so quick replies don't flash them.
     let generic: number | undefined;
     const onStep = (step: Step) => {
       clearTimeout(generic);
-      if (step.kind === "thinking") {
-        generic = window.setTimeout(() => patch({ status: "Thinking…" }), 700);
+      if (step.kind === "thinking" || step.kind === "writing") {
+        generic = window.setTimeout(() => patch({ status: step.text }), 700);
+        return;
+      }
+      if (step.kind === "narrating") {
+        patch({ status: step.text });
         return;
       }
       clearTimeout(sent);
-      if (step.kind === "writing") {
-        patch({ status: undefined });
-        return;
-      }
       setMascot(botId, step.kind === "searching" ? "searching" : "writing");
       patch({ status: step.text });
     };
     let outcome: "finished" | "failed" | "idle" = "finished";
+    // The reply shows up whole, once it is done; until then the status line says
+    // what the Bot is doing.
     let written = "";
     try {
       const { turns, prompt, refused, note, session } = await reply({
@@ -411,12 +413,12 @@ export default function App() {
           const inCode = (written.match(/```/g)?.length ?? 0) % 2 === 1;
           const doing = inCode ? "writing" : "streaming";
           if (getMascot(botId) !== doing) setMascot(botId, doing);
-          patch((x) => ({ content: x.content + delta }));
         },
       });
       if (refused) {
         outcome = "failed";
-        patch((x) => ({ content: x.content || "I can't help with that one.", failed: true }));
+        written ||= "I can't help with that one.";
+        patch({ failed: true });
       } else {
         patch({ turns, prompt, session });
         // The note joins the conversation only once a reply was built on it.
@@ -428,7 +430,8 @@ export default function App() {
       else {
         outcome = "failed";
         const why = friendlyError(e);
-        patch((x) => ({ content: x.content ? `${x.content}\n\n_${why}_` : why, failed: true }));
+        written = written ? `${written}\n\n_${why}_` : why;
+        patch({ failed: true });
         if (needsSetup(e))
           toast("Set up replies in Settings", {
             action: { label: "Open Settings", onClick: () => openSettings("bot") },
@@ -446,8 +449,8 @@ export default function App() {
       patch((x) => ({
         pending: false,
         status: undefined,
-        content: x.content || "Stopped.",
-        failed: x.failed || !x.content || undefined,
+        content: written || "Stopped.",
+        failed: x.failed || !written || undefined,
       }));
       setBusy(false);
     }

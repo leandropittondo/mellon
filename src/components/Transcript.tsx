@@ -11,8 +11,16 @@ export function Transcript({
   const endRef = useRef<HTMLDivElement>(null);
   const last = messages[messages.length - 1];
 
+  const shown = useRef<string>(undefined);
+
+  // A reply lands whole: one taller than the window is read from its start.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    const end = endRef.current;
+    const row = end?.previousElementSibling;
+    const landed = last?.role === "assistant" && shown.current === last.id;
+    shown.current = last?.id;
+    if (landed && row && row.clientHeight > window.innerHeight - 250) row.scrollIntoView({ block: "start" });
+    else end?.scrollIntoView({ block: "end" });
   }, [messages.length, last?.content]);
 
   // The home screen (Home.tsx) covers an empty conversation.
