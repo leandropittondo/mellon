@@ -8,8 +8,9 @@ import type {
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { Api } from "./api";
 import type { StatusLine } from "./status";
-import { prefs, ui } from "./app";
-import { type ClaudeContent, ClaudeCodeError, type ClaudeTool, type ClaudeToolResult, runClaude } from "./claudeCode";
+import { prefs } from "./app";
+import { ask, DANGER, judge, needsOk, VAGUE } from "./approvals";
+import { type ClaudeContent, type ClaudeTool, type ClaudeToolResult, runClaudeJob } from "./claudeCode";
 import { call, isTauri } from "./tauri";
 
 // Computer use: the Bot sees and controls one app on this Mac, after the person
@@ -19,7 +20,6 @@ import { call, isTauri } from "./tauri";
 // and Claude Code. The
 // native side (computer.rs) keeps every capture and click inside that app.
 
-const PLAN_RISK_MODEL = "claude-haiku-5-5";
 const MAX_ROUNDS = 50;
 const STOP_KEY = "Escape";
 const HALTED = "Not executed: an earlier computer action in this turn failed.";
@@ -28,39 +28,8 @@ type AppInfo = { name: string; bundle: string; pid: number; blocked: boolean };
 type Capture = { data: string; width: number; height: number };
 type Element = { role: string; label: string; text: boolean; secure: boolean };
 
-/** `image` shows what a button without a name looks like. */
-export type Ask = { title: string; detail: string; allow: string; image?: string; answer: (ok: boolean) => void };
-
-/** Asks the person, in front of everything else. Stopping counts as a no.
- * Questions of several Bots wait for each other. */
-async function ask(q: Omit<Ask, "answer">, signal: AbortSignal): Promise<boolean> {
-  if (signal.aborted) return false;
-  const { getCurrentWindow } = await import("@tauri-apps/api/window");
-  const win = getCurrentWindow();
-  await win.unminimize();
-  await win.show();
-  await win.setFocus();
-  return new Promise((resolve) => {
-    const answer = (ok: boolean) => {
-      signal.removeEventListener("abort", no);
-      ui.set((s) => ({ asks: s.asks.filter((a) => a !== mine) }));
-      resolve(ok && !signal.aborted);
-    };
-    const mine: Ask = { ...q, answer };
-    const no = () => answer(false);
-    signal.addEventListener("abort", no, { once: true });
-    ui.set((s) => ({ asks: [...s.asks, mine] }));
-  });
-}
-
 // What to ask about
 
-// Words on a button that sends, deletes, pays, publishes or agrees to something.
-const DANGER =
-  /\b(send|submit|post|publish|share|reply|forward|delete|remove|erase|discard|trash|empty|unsubscribe|buy|pay|purchase|order|checkout|transfer|donate|subscribe|book|sign (in|up|out)|log ?(in|out)|agree|accept|authorize|approve|grant|install|uninstall|reset|format|shut ?down|restart|merge|deploy|enviar|envie|mandar|postar|publicar|compartilhar|responder|encaminhar|apagar|excluir|deletar|remover|descartar|esvaziar|comprar|pagar|pedir|finalizar|transferir|doar|assinar|reservar|entrar|sair|concordo|aceitar|aceito|autorizar|aprovar|instalar|desinstalar|redefinir|formatar|desligar|reiniciar)\b/i;
-// Words that say nothing about what happens next.
-const VAGUE =
-  /^(ok|okay|yes|no|continue|confirm|allow|done|next|save|apply|finish|proceed|sim|não|continuar|confirmar|permitir|concluir|próximo|avançar|salvar|aplicar|concluído|feito)?\W*$/i;
 // Keys that only move around, edit text or undo.
 const SAFE_KEY =
   /^(tab|shift\+tab|escape|esc|((shift|alt|option|cmd|super|ctrl)\+)*(up|down|left|right|home|end|page_?up|page_?down)|(cmd|super)\+[acvxzfl]|(cmd|super)\+shift\+z)$/i;
@@ -74,23 +43,7 @@ const RISK_SYSTEM =
  * clear "no" goes to the person. */
 async function looksRisky(api: Api | null, action: string, image: BetaImageBlockParam, signal: AbortSignal) {
   try {
-    if (!api) {
-      const content = [{ type: "text", text: `The action: ${action}` }, image] as ClaudeContent[];
-      return !/^no\b/i.test(await runJob({ content, system: RISK_SYSTEM, model: PLAN_RISK_MODEL, signal }));
-    }
-    const r = await api.client.beta.messages.create(
-      {
-        ...(api.computerToolset ? {} : api.params),
-        model: api.riskModel,
-        stream: false,
-        max_tokens: 2000,
-        system: RISK_SYSTEM,
-        messages: [{ role: "user", content: [{ type: "text", text: `The action: ${action}` }, image] }],
-      },
-      { signal },
-    );
-    const text = r.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
-    return !/^no\b/i.test(text);
+    return !/^no\b/i.test(await judge(api, RISK_SYSTEM, [{ type: "text", text: `The action: ${action}` }, image as ClaudeContent], signal));
   } catch {
     return true;
   }
@@ -226,27 +179,6 @@ function toPixels(input: unknown, size: Pick<Capture, "width" | "height">): unkn
     });
   }
   return out;
-}
-
-/** Runs a one-off Claude Code job and returns its final text. */
-async function runJob(job: Pick<Parameters<typeof runClaude>[0], "content" | "system" | "signal" | "model" | "effort" | "tools" | "onCall"> & { onRound?: () => void }) {
-  let result = "";
-  let failure: string | null = null;
-  await runClaude({
-    ...job,
-    job: true,
-    sessionId: crypto.randomUUID(),
-    resume: false,
-    onEvent: (e) => {
-      if (e.type === "stream_event" && e.event?.type === "message_start") job.onRound?.();
-      if (e.type !== "result") return;
-      if (e.is_error || e.subtype !== "success") failure = e.result || e.subtype || "Claude Code stopped.";
-      else result = e.result ?? "";
-    },
-  });
-  if (job.signal.aborted) throw new Error("Stopped by the user.");
-  if (failure) throw new ClaudeCodeError(failure);
-  return result.trim();
 }
 
 function systemFor(app: string, control: boolean, pixels = true) {
@@ -461,7 +393,7 @@ async function loopWithPlan(
   const picture = (c: Capture) => ({ type: "image" as const, data: c.data, mimeType: "image/jpeg" });
   let round = 0;
   let failedIn = -1;
-  const result = await runJob({
+  const result = await runClaudeJob({
     content: [text(`The task: ${task}\n\nThe app now:`), jpeg(first) as ClaudeContent],
     system: `${systemFor(app.name, control)}\n\nEach action returns a screenshot of its result, so ask for another only after waiting.`,
     tools: control ? PLAN_CONTROL : PLAN_LOOK,
@@ -544,11 +476,10 @@ async function step(
   const guard = async (what: string, risk: () => boolean | Promise<boolean>, label = "") => {
     const approved = state.approved;
     state.approved = null;
-    const always = prefs.get().reviewMode === "always";
     // The words the person approved came from the model: a button they don't
     // mention, one that deletes for example, is still asked about.
     if (approved !== null && (!DANGER.test(label) || approved.toLowerCase().includes(label.toLowerCase()))) return;
-    if (always || (await risk())) await confirm(`Allow this in ${app.name}?`, what);
+    if (await needsOk(api, `In ${app.name}: ${what}`, risk, signal)) await confirm(`Allow this in ${app.name}?`, what);
   };
   const full = async () => {
     const shot = await call<Capture>("computer_screenshot", { region: null });

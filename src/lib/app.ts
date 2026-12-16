@@ -15,7 +15,7 @@ export const prefs = createStore(
     keepRunning: true,
     menuBar: true,
     notifications: true,
-    reviewMode: "auto",
+    reviewMode: "auto" as "auto" | "always" | "never",
     askFirst: [] as Rule[],
     neverAsk: [] as Rule[],
     /** The Bot may ask to see and control apps on this Mac. */
@@ -63,7 +63,7 @@ export const ui = createStore({
   teachOpen: false,
   quickAskOpen: false,
   /** What Bots wait for the person to approve, one at a time. */
-  asks: [] as import("./computer").Ask[],
+  asks: [] as import("./approvals").Ask[],
   /** Screen capture picked for Summon, waiting to be sent. */
   pickAttachment: null as import("./bots").Attachment | null,
 });

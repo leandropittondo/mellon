@@ -120,6 +120,27 @@ export async function runClaude({
   }
 }
 
+/** Runs a one-off Claude Code job and returns its final text. */
+export async function runClaudeJob(job: Pick<Parameters<typeof runClaude>[0], "content" | "system" | "signal" | "model" | "effort" | "tools" | "onCall"> & { onRound?: () => void }) {
+  let result = "";
+  let failure: string | null = null;
+  await runClaude({
+    ...job,
+    job: true,
+    sessionId: crypto.randomUUID(),
+    resume: false,
+    onEvent: (e) => {
+      if (e.type === "stream_event" && e.event?.type === "message_start") job.onRound?.();
+      if (e.type !== "result") return;
+      if (e.is_error || e.subtype !== "success") failure = e.result || e.subtype || "Claude Code stopped.";
+      else result = e.result ?? "";
+    },
+  });
+  if (job.signal.aborted) throw new Error("Stopped by the user.");
+  if (failure) throw new ClaudeCodeError(failure);
+  return result.trim();
+}
+
 /** The text a user message sends: the quote it replies to, its words, the names
  * of its attachments and what its files say. */
 export function userText(m: Message, messages: Message[], inFiles = ""): string {

@@ -179,11 +179,11 @@ export function PermissionsPane() {
     <Pane>
       <Section title="Approvals">
         <Card>
-          <Row label="Review mode" hint="Ownbot checks each action and asks when one needs your OK">
+          <Row label="Review mode" hint={MODES[mode]}>
             <Select
               label="Review mode"
               value={mode}
-              onChange={setMode}
+              onChange={(v) => setMode(v as typeof mode)}
               options={[
                 { value: "auto", label: "Auto-review" },
                 { value: "always", label: "Always ask" },
@@ -193,7 +193,7 @@ export function PermissionsPane() {
           </Row>
         </Card>
       </Section>
-      <Section title="Exceptions">
+      <Section title="Exceptions" footer="Written in your own words. Ask first wins when both fit.">
         <RuleCard
           k="askFirst"
           title="Ask first"
@@ -217,6 +217,12 @@ export function PermissionsPane() {
     </Pane>
   );
 }
+
+const MODES = {
+  auto: "Each action is checked, and you are asked when it sends, deletes, pays or changes something important",
+  always: "You are asked before every action in an app",
+  never: "Your Bots act without asking, except for what is under Ask first",
+};
 
 function RuleCard({
   k,
