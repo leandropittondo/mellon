@@ -1,7 +1,12 @@
 import { textOn } from "../../lib/bots";
 
-// Monogram tile with a 26% squircle radius and inner hairline.
-export function AppTile({ app, size = 36 }: { app: { name: string; color: string }; size?: number }) {
+// Each company's own logo, by app id. Where they come from: assets/apps/README.md.
+const LOGOS = import.meta.glob<string>("../../assets/apps/*.svg", { eager: true, query: "?url", import: "default" });
+
+// Logo on white, in dark mode too since some are black; initials for an app
+// without one. A 26% squircle radius and inner hairline.
+export function AppTile({ app, size = 36 }: { app: { id?: string; name: string; color: string }; size?: number }) {
+  const logo = app.id && LOGOS[`../../assets/apps/${app.id}.svg`];
   const letters = app.name
     .split(/\s+/)
     .map((w) => w[0])
@@ -15,12 +20,12 @@ export function AppTile({ app, size = 36 }: { app: { name: string; color: string
         width: size,
         height: size,
         borderRadius: "26%",
-        background: app.color,
+        background: logo ? "#fff" : app.color,
         color: textOn(app.color),
         fontSize: size * (letters.length > 1 ? 0.36 : 0.44),
       }}
     >
-      {letters}
+      {logo ? <img src={logo} alt="" draggable={false} className="size-[62%] object-contain" /> : letters}
     </span>
   );
 }

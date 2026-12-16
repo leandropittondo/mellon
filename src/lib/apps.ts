@@ -5,7 +5,7 @@ export type App = {
   name: string;
   blurb: string;
   category: AppCategory;
-  /** Tile color; apps are drawn as monogram tiles, not brand logos. */
+  /** Tile color, for when there is no logo. */
   color: string;
   recommended?: boolean;
   /** Its MCP server. */
