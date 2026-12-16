@@ -1,6 +1,7 @@
 import { toast } from "../components/ui/Toast";
 import { friendlyError, needsSetup, reply, type Step } from "./agent";
 import { botStore, openSettings } from "./app";
+import { unattended } from "./approvals";
 import type { Attachment, Message, QueuedMessage } from "./bots";
 import { preview } from "./bots";
 import { chats, isRunning, running, updateMessage, updateQueue } from "./chats";
@@ -13,7 +14,10 @@ import { addTab, isOnScreen, openChat, view } from "./view";
 // Sends messages and runs the replies. Each chat has one reply at a time, and
 // different chats reply at the same time. Messages sent meanwhile wait in line.
 
-export type Outcome = { kind: "finished" | "failed" | "stopped"; text: string };
+export type Outcome = { kind: "finished" | "failed" | "stopped" | "quiet"; text: string };
+
+/** What a Bot answers when a routine found nothing worth telling. */
+export const NO_UPDATE = "[[no-update]]";
 
 /** The chat is busy with a reply of another window, which is the one that may
  * change it. */
@@ -40,9 +44,9 @@ export function send(botId: string, text: string, attachments: Attachment[] = []
   } else void run(chatId, m);
 }
 
-export function newChat(botId: string, title: string) {
+export function newChat(botId: string, title: string, routineId?: string) {
   const id = crypto.randomUUID();
-  chats.add({ id, botId, title, createdAt: Date.now(), messages: [] });
+  chats.add({ id, botId, title, createdAt: Date.now(), messages: [], ...(routineId ? { routineId } : {}) });
   return id;
 }
 
@@ -62,15 +66,16 @@ export const unqueue = (chatId: string, id: string) => updateQueue(chatId, (q) =
 const others = (botId: string) => Object.values(running.get().chats).filter((r) => r.botId === botId);
 
 /** Runs one message to its reply. Never fails: the outcome says how it went. */
-export async function run(chatId: string, message: QueuedMessage): Promise<Outcome> {
+export async function run(chatId: string, message: QueuedMessage, routine?: { title: string; prompt: string }): Promise<Outcome> {
   const chat = chats.get(chatId);
   if (!chat || isRunning(chatId)) return { kind: "failed", text: "" };
   const { botId } = chat;
   const replyId = crypto.randomUUID();
-  const userMsg: Message = { ...message, role: "user", at: Date.now() };
+  const userMsg: Message = { ...message, role: "user", at: Date.now(), ...(routine ? { routine: routine.title } : {}) };
   const ctrl = new AbortController();
+  if (routine) unattended.add(ctrl.signal);
   running.set((s) => ({ chats: { ...s.chats, [chatId]: { botId, stop: () => ctrl.abort() } } }));
-  addTab(botId, chatId);
+  if (!routine) addTab(botId, chatId);
   chats.update(chatId, (c) => ({
     ...c,
     messages: [...c.messages, userMsg, { id: replyId, role: "assistant", content: "", pending: true, at: Date.now() }],
@@ -125,6 +130,7 @@ export async function run(chatId: string, message: QueuedMessage): Promise<Outco
       Object.assign(extra, { turns, prompt, session });
       // The note joins the conversation only once a reply was built on it.
       if (note) updateMessage(chatId, userMsg.id, { note });
+      if (routine && written.includes(NO_UPDATE)) kind = "quiet";
     }
   } catch (e) {
     // Stopping is not a failure: the Bot just goes back to idle.
@@ -147,29 +153,34 @@ export async function run(chatId: string, message: QueuedMessage): Promise<Outco
     return { chats: rest };
   });
 
-  updateMessage(chatId, replyId, (m) => ({
-    ...extra,
-    pending: false,
-    status: undefined,
-    at: Date.now(),
-    content: written.trim() || (m.attachments?.length ? "" : kind === "finished" ? "Done." : "Stopped."),
-    failed: failed || (!written && kind !== "finished") || undefined,
-  }));
+  if (kind === "quiet") {
+    // Nothing to tell: the chat stays as it was.
+    chats.update(chatId, (c) => ({ ...c, messages: c.messages.filter((m) => m.id !== userMsg.id && m.id !== replyId) }));
+  } else {
+    updateMessage(chatId, replyId, (m) => ({
+      ...extra,
+      pending: false,
+      status: undefined,
+      at: Date.now(),
+      content: written.trim() || (m.attachments?.length ? "" : kind === "finished" ? "Done." : "Stopped."),
+      failed: failed || (!written && kind !== "finished") || undefined,
+    }));
+  }
 
   // A reply that lands while you are elsewhere waits for you: unread dot, an
   // alert and a notification.
-  const waits = kind === "finished" && !isOnScreen(botId, chatId);
+  const waits = (kind === "finished" || (kind === "failed" && !!routine)) && !isOnScreen(botId, chatId);
   if (waits) {
     botStore.set((s) => ({ unread: s.unread.includes(botId) ? s.unread : [...s.unread, botId] }));
     const bot = botStore.get().bots.find((b) => b.id === botId);
-    if (bot) notify(bot.name, preview(written, 160) || "Your file is ready", chatId);
+    if (bot) notify(routine ? `${bot.name}: ${routine.title}` : bot.name, preview(written, 160) || "Your file is ready", chatId);
   }
   if (others(botId).length) setMascot(botId, "thinking");
   else setMascot(botId, kind === "finished" || kind === "failed" ? (waits ? "alerting" : kind) : "idle");
 
   const queue = chats.get(chatId)?.queue;
   if (queue) {
-    if (kind === "finished") next(chatId);
+    if (kind === "finished" || kind === "quiet") next(chatId);
     else chats.update(chatId, { held: true });
   }
   return { kind, text: written };

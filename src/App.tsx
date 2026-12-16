@@ -5,6 +5,7 @@ import { migrateApiKey } from "./lib/apiKey";
 import { FileViewer } from "./components/chat/Attachments";
 import { DropZone } from "./components/chat/DropZone";
 import { QuickAsk } from "./components/tools/QuickAsk";
+import { RoutineDialog } from "./components/tools/RoutineDialog";
 import { ShortcutsDialog } from "./components/tools/ShortcutsDialog";
 import { ComputerAsk } from "./components/tools/ComputerUse";
 import { TeachTask } from "./components/tools/TeachTask";
@@ -190,7 +191,8 @@ export default function App() {
   const messages = chat?.messages ?? [];
   const home = messages.length === 0;
   keys.current = { bots, activeId, chatId, busy, home };
-  const botChats = all.filter((c) => c.botId === activeId);
+  // A routine that never had anything to tell has an empty chat.
+  const botChats = all.filter((c) => c.botId === activeId && (c.messages.length || c.id === chatId));
 
   // What the list of Bots shows: the last message of each Bot and when it came.
   const activity: Record<string, Activity> = Object.fromEntries(
@@ -311,6 +313,7 @@ export default function App() {
       <ShortcutsDialog />
       <ComputerAsk />
       <TeachTask botName={bot.name} />
+      <RoutineDialog />
       <QuickAsk open={quickAskOpen} onOpenChange={(o) => ui.set({ quickAskOpen: o })} bot={bot} onSend={sendNow} />
       <ConnectAppsDialog />
       <CreateBotDialog onCreated={selectBot} />

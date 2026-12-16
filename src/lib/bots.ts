@@ -102,6 +102,8 @@ export type Chat = {
   /** The waiting messages stay put until the user lets them go: the reply before
    * them was stopped or failed. */
   held?: boolean;
+  /** The routine that writes in this chat. */
+  routineId?: string;
 };
 
 export type QueuedMessage = { id: string; content: string; attachments?: Attachment[]; replyTo?: string };
@@ -151,6 +153,8 @@ export type Message = {
   note?: string;
   /** What the Bot asked while it worked on this reply. */
   questions?: Question[];
+  /** On a user message: the routine that sent it, not the person. */
+  routine?: string;
   /** A reply that did not come through; left out of what the model sees. */
   failed?: boolean;
 };

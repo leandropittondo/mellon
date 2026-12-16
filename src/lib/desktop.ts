@@ -25,11 +25,16 @@ export async function setOpensAtLogin(on: boolean) {
   await (on ? a.enable() : a.disable());
 }
 
-/** Keeps the desktop side in step with the settings. Only the main window does
- * this. */
-export async function initDesktop({ newChat, openChat }: { newChat: () => void; openChat: (id: string) => void }) {
-  if (!isMainWindow || !isTauri) return;
+/** Keeps the desktop side in step with the settings, and calls `tick` every few
+ * seconds, with the window closed too. Only the main window does this. */
+export async function initDesktop({ tick, newChat, openChat }: { tick: () => void; newChat: () => void; openChat: (id: string) => void }) {
+  if (!isMainWindow) return;
+  if (!isTauri) {
+    setInterval(tick, 15_000);
+    return;
+  }
   const { listen } = await import("@tauri-apps/api/event");
+  await listen("desktop:tick", tick);
   await listen("desktop:new-chat", newChat);
   await listen<string>("desktop:open-chat", (e) => openChat(e.payload));
   let last = "";

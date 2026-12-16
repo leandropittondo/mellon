@@ -1,7 +1,8 @@
-// Ownbot as a Mac app that stays around: the menu bar icon and the window
-// that hides instead of ending the app.
+// Ownbot as a Mac app that stays around: the menu bar icon, the window that
+// hides instead of ending the app, and the clock that starts routines.
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use base64::Engine;
 use tauri::image::Image;
@@ -60,6 +61,15 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             }
         });
     }
+
+    // A clock out here, because the one in a hidden window can be put to sleep.
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(15));
+            let _ = app.emit_to("main", "desktop:tick", ());
+        }
+    });
     Ok(())
 }
 

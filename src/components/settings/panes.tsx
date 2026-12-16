@@ -95,7 +95,7 @@ export function GeneralPane() {
           </Row>
         </Card>
       </Section>
-      <Section title="In the background">
+      <Section title="In the background" footer="Routines run only while Ownbot is open, with or without its window.">
         <Card>
           <Row label="Keep running when the window is closed" hint="Quit with ⌘Q">
             <Toggle k="keepRunning" label="Keep running when the window is closed" />
@@ -122,7 +122,7 @@ export function GeneralPane() {
       </Section>
       <Section title="Notifications">
         <Card>
-          <Row label="Notify me" hint="When a reply or a question comes while you are elsewhere">
+          <Row label="Notify me" hint="When a reply, a question or a routine comes while you are elsewhere">
             <Button 
               onClick={async () => {
                 if (!(await notify("Ownbot", "Notifications look like this.")))

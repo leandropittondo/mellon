@@ -20,6 +20,7 @@ const EN = {
   asking: "Waiting for your answer…",
   readingFile: (name: string) => `Reading ${name}…`,
   searchingChats: "Looking through your chats…",
+  scheduling: "Setting up the routine…",
   making: (name: string) => `Writing ${name}…`,
   charting: "Making the chart…",
 };
@@ -43,6 +44,7 @@ const PT: StatusText = {
   asking: "Aguardando sua resposta…",
   readingFile: (name) => `Lendo ${name}…`,
   searchingChats: "Procurando nas suas conversas…",
+  scheduling: "Configurando a rotina…",
   making: (name) => `Escrevendo ${name}…`,
   charting: "Montando o gráfico…",
 };
@@ -63,6 +65,7 @@ const ES: StatusText = {
   asking: "Esperando tu respuesta…",
   readingFile: (name) => `Leyendo ${name}…`,
   searchingChats: "Buscando en tus chats…",
+  scheduling: "Configurando la rutina…",
   making: (name) => `Escribiendo ${name}…`,
   charting: "Haciendo el gráfico…",
 };

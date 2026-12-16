@@ -8,6 +8,7 @@ import { notify } from "./desktop";
 import { readAttachment } from "./files";
 import { addToLibrary, FILE_TYPES, library } from "./library";
 import { askInChat, readQuestion } from "./questions";
+import { describe, readSchedule, routines, saveRoutine, setEnabled } from "./routines";
 import type { StatusText } from "./status";
 import { isOnScreen } from "./view";
 
@@ -176,6 +177,47 @@ const LIST: Tool[] = [
         .join("\n\n");
       const cut = text.length > READ_LIMIT ? "[The beginning was left out.]\n\n" : "";
       return yes(`"${chat.title}", from ${day(chat.createdAt)}:\n\n${cut}${text.slice(-READ_LIMIT)}`);
+    },
+  },
+  {
+    name: "manage_routines",
+    description:
+      "Set up, list, change or remove your routines: tasks you do on your own at set times, such as a reminder, a morning summary or watching a page for changes. Create one only when the user asks for it. Each run starts with only the prompt and the routine's own chat, so the prompt must say everything. You stay quiet when there is nothing new to tell.",
+    properties: {
+      action: { type: "string", enum: ["list", "create", "update", "pause", "resume", "delete"] },
+      id: string("The routine, for everything but list and create."),
+      title: string("A short name."),
+      prompt: string("What to do each time, in the user's language, with every detail and when it is worth telling them."),
+      time: string("HH:MM, 24 hours, in the user's time, for a routine on certain days."),
+      days: { type: "array", items: { type: "integer" }, description: "With time: days of the week, 0 is Sunday. Leave out for every day." },
+      every_minutes: { type: "integer", description: "To run again and again, 5 or more." },
+      at: string("Once, at YYYY-MM-DDTHH:MM in the user's time."),
+      in_minutes: { type: "number", description: "Once, in so many minutes." },
+    },
+    required: ["action"],
+    run: (i, { botId, onStep, say }) => {
+      const mine = routines.all().filter((r) => r.botId === botId);
+      const line = (r: (typeof mine)[number]) =>
+        `[${r.id}] ${r.title}: ${describe(r.schedule)}${r.enabled ? (r.nextAt ? `, next ${day(r.nextAt)}` : "") : ", paused"}. ${r.prompt}`;
+      if (i.action === "list") return yes(`It is ${new Date().toString()}.\n${mine.map(line).join("\n") || "No routines yet."}`);
+      onStep({ kind: "remembering", text: say.scheduling });
+      const r = mine.find((x) => x.id === str(i.id));
+      if (i.action !== "create" && !r) return no("No routine has that id. Use list to see them.");
+      const timed = ["time", "every_minutes", "at", "in_minutes"].some((k) => i[k] !== undefined);
+      if (i.action === "create" || i.action === "update") {
+        const title = str(i.title) || r?.title;
+        const prompt = str(i.prompt) || r?.prompt;
+        if (!title || !prompt) return no("Give a title and a prompt.");
+        const schedule = timed || !r ? readSchedule(i) : r.schedule;
+        if (typeof schedule === "string") return no(schedule);
+        return yes(`Saved. ${line(saveRoutine({ botId, title: title.slice(0, 80), prompt, schedule }, r?.id))}`);
+      }
+      if (i.action === "delete") {
+        routines.remove(r!.id);
+        return yes("Deleted.");
+      }
+      setEnabled(r!, i.action === "resume");
+      return yes(i.action === "resume" ? "It runs again." : "Paused.");
     },
   },
   {

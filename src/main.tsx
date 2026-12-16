@@ -15,8 +15,9 @@ import { Button } from "./components/ui/Button";
 import { loadChats } from "./lib/chats";
 import { initDesktop } from "./lib/desktop";
 import { library } from "./lib/library";
+import { routines, runDue } from "./lib/routines";
 import { finishBeforeClosing } from "./lib/runs";
-import { isTauri } from "./lib/tauri";
+import { isMainWindow, isTauri } from "./lib/tauri";
 import { goTo, openChat, view } from "./lib/view";
 
 initTheme();
@@ -31,7 +32,7 @@ async function start() {
   initGlobalShortcut();
   initMascotIdle();
   try {
-    await Promise.all([library].map((c) => c.load()));
+    await Promise.all([library, routines].map((c) => c.load()));
     await loadChats();
   } catch (e) {
     // Without the saved chats nothing may be written over them.
@@ -40,6 +41,7 @@ async function start() {
   }
   show(<App />);
   initDesktop({
+    tick: runDue,
     newChat: () => {
       openChat(view.get().botId, undefined);
       window.dispatchEvent(new Event("ownbot:focus-composer"));
@@ -47,6 +49,7 @@ async function start() {
     openChat: goTo,
   }).catch(console.error);
   if (isTauri) finishBeforeClosing().catch(console.error);
+  if (isMainWindow) runDue();
 }
 
 function LoadFailed({ error }: { error: unknown }) {

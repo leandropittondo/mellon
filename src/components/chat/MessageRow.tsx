@@ -1,6 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import {
   ArrowBendUpLeftIcon,
+  ClockIcon,
   CopyIcon,
   DotsThreeIcon,
   PencilSimpleIcon,
@@ -146,6 +147,15 @@ export function MessageRow({
           )}
         </div>
   );
+
+  if (m.routine)
+    return (
+      <div id={`m-${m.id}`} className="flex items-center justify-center gap-1.5 text-x13 text-ink-tertiary" title={m.content}>
+        <ClockIcon size={13} />
+        {m.routine}
+        {m.at && <span>· {new Date(m.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>}
+      </div>
+    );
 
   return (
     <motion.div

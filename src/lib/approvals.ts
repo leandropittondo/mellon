@@ -1,6 +1,7 @@
 import type { Api } from "./api";
 import { prefs, ui } from "./app";
 import { type ClaudeContent, runClaudeJob } from "./claudeCode";
+import { notify } from "./desktop";
 import { isTauri } from "./tauri";
 
 // When the Bot stops and asks: the review mode and the rules in Settings,
@@ -9,11 +10,16 @@ import { isTauri } from "./tauri";
 /** `image` shows what a button without a name looks like. */
 export type Ask = { title: string; detail: string; allow: string; image?: string; answer: (ok: boolean) => void };
 
+/** Replies that started on their own, from a routine. Their questions wait in
+ * Ownbot with a notification instead of coming in front of everything. */
+export const unattended = new WeakSet<AbortSignal>();
+
 /** Asks the person, in front of everything else. Stopping counts as a no.
  * Questions of several Bots wait for each other. */
 export async function ask(q: Omit<Ask, "answer">, signal: AbortSignal): Promise<boolean> {
   if (signal.aborted) return false;
-  if (isTauri) {
+  if (unattended.has(signal)) notify(q.title, q.detail.slice(0, 160));
+  else if (isTauri) {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
     const win = getCurrentWindow();
     await win.unminimize();

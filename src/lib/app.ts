@@ -11,7 +11,7 @@ export const prefs = createStore(
     accent: "bot" as "bot" | "blue",
     cmdEnter: false,
     summon: true,
-    /** In the menu bar even with the window closed. */
+    /** In the menu bar even with the window closed, so routines still run. */
     keepRunning: true,
     menuBar: true,
     notifications: true,
@@ -57,6 +57,8 @@ export const ui = createStore({
   connectAppsOpen: false,
   /** When set, Connect apps adds what you connect to this Bot. */
   connectForBot: null as string | null,
+  /** The routine being written: a saved one, or a new one for a Bot. */
+  routine: null as { botId: string; id?: string } | null,
   manageBotId: null as string | null,
   deleteBotId: null as string | null,
   shortcutsOpen: false,
