@@ -30,6 +30,8 @@ export const prefs = createStore(
     askFirst: [] as Rule[],
     neverAsk: [] as Rule[],
     localTasks: "always",
+    /** The Bot may ask to see and control apps on this Mac. */
+    computerUse: true,
     readTexts: false,
     sendTexts: false,
     routeTraffic: true,
@@ -77,6 +79,8 @@ export const ui = createStore({
   shortcutsOpen: false,
   teachOpen: false,
   quickAskOpen: false,
+  /** A question that waits for the person while the Bot uses an app. */
+  ask: null as import("./computer").Ask | null,
   /** Screen capture picked for Summon, waiting to be sent. */
   pickAttachment: null as import("./bots").Attachment | null,
 });

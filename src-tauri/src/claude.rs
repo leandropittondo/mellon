@@ -79,11 +79,21 @@ pub async fn claude_status() -> Result<ClaudeStatus, String> {
 #[serde(rename_all = "camelCase")]
 pub struct RunArgs {
     run_id: String,
-    prompt: String,
+    /// The user message: text and image blocks.
+    content: serde_json::Value,
     system: String,
     /// The Claude Code session of this chat: resumed when it exists, else created.
     session_id: String,
     resume: bool,
+    /// Tools that run in the app, as MCP definitions. Their calls go to `on_call`.
+    #[serde(default)]
+    tools: Vec<serde_json::Value>,
+    /// A one-off job with only `tools`: no web, no memory, nothing saved.
+    #[serde(default)]
+    job: bool,
+    /// Claude Code's default when missing.
+    model: Option<String>,
+    effort: String,
 }
 
 #[tauri::command]
@@ -92,44 +102,80 @@ pub async fn claude_run(
     runs: State<'_, Runs>,
     args: RunArgs,
     on_line: Channel<String>,
+    on_call: Channel<serde_json::Value>,
 ) -> Result<i32, String> {
     let bin = find_claude().ok_or("Claude Code is not installed")?;
     // Sessions live in Ownbot's own folder, so no project's CLAUDE.md applies.
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("claude");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    let mcp = serde_json::json!({
-        "mcpServers": { "ownbot": { "command": me, "args": ["--ownbot-memory-mcp"] } }
-    })
-    .to_string();
+    let mut servers = serde_json::Map::new();
+    let mut allowed = vec![];
+    if !args.job {
+        servers.insert("ownbot".into(), serde_json::json!({ "command": me, "args": ["--ownbot-memory-mcp"] }));
+        allowed.extend(["WebSearch", "WebFetch", "mcp__ownbot__remember", "mcp__ownbot__forget"]);
+    }
+    #[cfg(unix)]
+    let _bridge = if args.tools.is_empty() {
+        None
+    } else {
+        let b = app.state::<crate::bridge::Bridges>().open(&args.run_id, args.tools.into(), on_call)?;
+        servers.insert("mac".into(), serde_json::json!({ "command": me, "args": ["--ownbot-bridge", b.path] }));
+        allowed.push("mcp__mac");
+        Some(b)
+    };
+    #[cfg(not(unix))]
+    let _ = (on_call, args.tools);
+    let mcp = serde_json::json!({ "mcpServers": servers }).to_string();
 
     let mut cmd = Command::new(bin);
     cmd.current_dir(&dir)
-        .args(["-p", &args.prompt])
+        // The message goes in through stdin: it can carry images, and it stays
+        // out of the process list.
+        .args(["-p", "--input-format", "stream-json"])
         .args(["--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .args(["--system-prompt", &args.system])
         // Only web search and fetch from Claude Code, plus Ownbot's memory.
-        .args(["--tools", "WebSearch,WebFetch"])
-        .args(["--allowedTools", "WebSearch,WebFetch,mcp__ownbot__remember,mcp__ownbot__forget"])
+        .args(["--tools", if args.job { "" } else { "WebSearch,WebFetch" }])
+        .args(["--allowedTools", &allowed.join(",")])
         .args(["--permission-mode", "dontAsk"])
         .args(["--mcp-config", &mcp, "--strict-mcp-config"])
         // Leave out the person's own Claude Code settings, plugins and skills.
         .args(["--setting-sources", "", "--disable-slash-commands"])
-        .args(["--effort", "low"])
+        .args(["--effort", &args.effort])
+        // A tool can wait minutes for the person's OK.
+        .env("MCP_TOOL_TIMEOUT", "7200000")
+        .env("ENABLE_TOOL_SEARCH", "false")
         .env("CLAUDE_CODE_ENTRYPOINT", "ownbot")
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if args.resume {
+    if let Some(model) = &args.model {
+        cmd.args(["--model", model]);
+    }
+    if args.job {
+        cmd.arg("--no-session-persistence");
+    } else if args.resume {
         cmd.args(["--resume", &args.session_id]);
     } else {
         cmd.args(["--session-id", &args.session_id]);
     }
 
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let mut stdin = child.stdin.take().ok_or("no input")?;
     let stdout = child.stdout.take().ok_or("no output")?;
     let stderr = child.stderr.take().ok_or("no error output")?;
     runs.0.lock().unwrap().insert(args.run_id.clone(), child);
+
+    // On its own thread, so a big image can't block on a full pipe. Closing stdin
+    // at the end tells Claude Code there is only this one message.
+    let message = serde_json::json!({
+        "type": "user",
+        "message": { "role": "user", "content": args.content }
+    });
+    std::thread::spawn(move || {
+        let _ = writeln!(stdin, "{message}");
+    });
 
     let err = std::thread::spawn(move || {
         let mut text = String::new();
@@ -170,6 +216,20 @@ pub fn claude_cancel(runs: State<'_, Runs>, run_id: String) {
     }
 }
 
+/// The part of MCP that every server here answers the same way.
+pub fn mcp_basics(method: &str, msg: &serde_json::Value, tools: &serde_json::Value) -> Option<serde_json::Value> {
+    match method {
+        "initialize" => Some(serde_json::json!({
+            "protocolVersion": msg.pointer("/params/protocolVersion").cloned().unwrap_or("2025-06-18".into()),
+            "capabilities": { "tools": {} },
+            "serverInfo": { "name": "ownbot", "version": "0.1.0" }
+        })),
+        "tools/list" => Some(serde_json::json!({ "tools": tools })),
+        "ping" => Some(serde_json::json!({})),
+        _ => None,
+    }
+}
+
 /// `ownbot --ownbot-memory-mcp`: a minimal MCP server over stdio that Claude
 /// Code starts for each turn. It only acknowledges; the app reads each call
 /// from the turn's output and changes the Bot's memory itself.
@@ -193,24 +253,20 @@ pub fn memory_mcp_server() {
         let Some(id) = msg.get("id").cloned() else { continue }; // notifications
         let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
         let result = match method {
-            "initialize" => serde_json::json!({
-                "protocolVersion": msg.pointer("/params/protocolVersion").cloned().unwrap_or("2025-06-18".into()),
-                "capabilities": { "tools": {} },
-                "serverInfo": { "name": "ownbot", "version": "0.1.0" }
-            }),
-            "tools/list" => serde_json::json!({ "tools": tools }),
             "tools/call" => {
                 let name = msg.pointer("/params/name").and_then(|n| n.as_str()).unwrap_or("");
                 let text = if name == "forget" { "Forgotten." } else { "Saved." };
                 serde_json::json!({ "content": [{ "type": "text", "text": text }] })
             }
-            "ping" => serde_json::json!({}),
-            _ => {
-                let reply = serde_json::json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "Method not found" } });
-                let _ = writeln!(out, "{reply}");
-                let _ = out.flush();
-                continue;
-            }
+            _ => match mcp_basics(method, &msg, &tools) {
+                Some(result) => result,
+                None => {
+                    let reply = serde_json::json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "Method not found" } });
+                    let _ = writeln!(out, "{reply}");
+                    let _ = out.flush();
+                    continue;
+                }
+            },
         };
         let reply = serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": result });
         let _ = writeln!(out, "{reply}");

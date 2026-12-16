@@ -1,4 +1,5 @@
 import type { Message } from "./bots";
+import type { ImageBlock } from "./images";
 
 // Replies through the person's own Claude Code, signed in with their Claude
 // plan. The desktop side runs the unmodified `claude` program; Ownbot only reads
@@ -39,21 +40,43 @@ export type ClaudeEvent = {
   };
 };
 
+export type ClaudeContent = { type: "text"; text: string } | ImageBlock;
+
+/** A tool that runs in the app, as an MCP definition. */
+export type ClaudeTool = { name: string; description: string; inputSchema: unknown };
+export type ClaudeToolResult = {
+  ok: boolean;
+  content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[];
+};
+
 /** Runs one turn. Lines arrive as Claude Code prints them. */
 export async function runClaude({
-  prompt,
+  content,
   system,
   sessionId,
   resume,
   signal,
   onEvent,
+  tools = [],
+  onCall,
+  job = false,
+  model,
+  effort = "low",
 }: {
-  prompt: string;
+  /** The user message: text and images. */
+  content: ClaudeContent[];
   system: string;
   sessionId: string;
   resume: boolean;
   signal: AbortSignal;
   onEvent: (e: ClaudeEvent) => void;
+  tools?: ClaudeTool[];
+  /** Runs a call to one of `tools`. Calls come one at a time, in order. */
+  onCall?: (name: string, input: unknown) => Promise<ClaudeToolResult>;
+  /** A one-off job with only `tools`: no web, no memory, nothing saved. */
+  job?: boolean;
+  model?: string;
+  effort?: "low" | "medium";
 }): Promise<void> {
   if (!isTauri())
     throw new ClaudeCodeError(
@@ -69,12 +92,25 @@ export async function runClaude({
       // Not JSON: ignore.
     }
   };
+  const calls = new Channel<{ id: unknown; name: string; input: unknown }>();
+  let queue = Promise.resolve();
+  calls.onmessage = ({ id, name, input }) => {
+    queue = queue.then(async () => {
+      if (signal.aborted) return;
+      const r: ClaudeToolResult = await Promise.resolve(onCall?.(name, input)).then(
+        (r) => r ?? { ok: false, content: [{ type: "text", text: "Unknown tool." }] },
+        (e) => ({ ok: false, content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }] }),
+      );
+      await invoke("claude_answer", { runId, id, content: r.content, isError: !r.ok }).catch(() => {});
+    });
+  };
   const stop = () => invoke("claude_cancel", { runId });
   signal.addEventListener("abort", stop, { once: true });
   try {
     await invoke<number>("claude_run", {
-      args: { runId, prompt, system, sessionId, resume },
+      args: { runId, content, system, sessionId, resume, tools, job, model, effort },
       onLine,
+      onCall: calls,
     });
   } catch (e) {
     if (signal.aborted) return;

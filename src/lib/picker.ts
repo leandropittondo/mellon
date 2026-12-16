@@ -1,5 +1,6 @@
 import type { Attachment } from "./bots";
 import { ui } from "./app";
+import { toast } from "../components/ui/Toast";
 
 export const isTauri = "__TAURI_INTERNALS__" in window;
 export const isPickerWindow = new URLSearchParams(location.search).has("picker");
@@ -13,6 +14,15 @@ export type PickResult = { dataUrl: string; label: string } | null;
  */
 export async function startPick() {
   if (!isTauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  // Without it macOS captures only the wallpaper.
+  if (!(await invoke<boolean>("screen_access", { prompt: true }))) {
+    toast("Allow Ownbot to record the screen", {
+      type: "error",
+      description: "Turn it on in System Settings, Privacy & Security, then reopen Ownbot.",
+    });
+    return;
+  }
   const { getCurrentWindow, cursorPosition, monitorFromPoint, currentMonitor } = await import("@tauri-apps/api/window");
   const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
   const { listen } = await import("@tauri-apps/api/event");

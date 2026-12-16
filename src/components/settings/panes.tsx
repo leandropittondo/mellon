@@ -613,6 +613,12 @@ export function PermissionsPane() {
               ]}
             />
           </Row>
+          <Row
+            label="Use apps on this Mac"
+            hint="Bot asks before it sees or controls an app, and again before it sends, deletes or pays"
+          >
+            <Toggle k="computerUse" label="Use apps on this Mac" />
+          </Row>
         </Card>
       </Section>
       <Section title="Messages">

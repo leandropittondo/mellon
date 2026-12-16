@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { AnimatePresence } from "motion/react";
 import { type Attachment, type Chat, type Message } from "./lib/bots";
 import { friendlyError, needsSetup, reply, type Step } from "./lib/agent";
+import { isImage, loadImage, pruneImages, restoreImages, withoutImageData } from "./lib/images";
 import { migrateApiKey } from "./lib/apiKey";
 import { FileViewer } from "./components/chat/Attachments";
 import { DropZone } from "./components/chat/DropZone";
 import { VoiceChat } from "./components/chat/VoiceChat";
 import { QuickAsk } from "./components/tools/QuickAsk";
 import { ShortcutsDialog } from "./components/tools/ShortcutsDialog";
+import { ComputerAsk } from "./components/tools/ComputerUse";
 import { TeachTask } from "./components/tools/TeachTask";
 import { ConnectAppsDialog } from "./components/apps/ConnectAppsDialog";
 import { ManageBotDialog } from "./components/apps/ManageBotDialog";
@@ -46,8 +48,13 @@ export default function App() {
   // Saved when no reply is streaming, not on every token.
   const streaming = chats.some((c) => c.messages.some((m) => m.pending));
   useEffect(() => {
-    if (!streaming) saveChats(chats);
+    if (streaming) return;
+    saveChats(chats);
+    pruneImages(chats).catch(() => {});
   }, [chats, streaming]);
+  useEffect(() => {
+    restoreImages(chatsRef.current).then((restore) => setChats(restore));
+  }, []);
   const [open, setOpen] = useState<Record<string, string | undefined>>({});
   // Each Bot's threads open as tabs. Closing a tab keeps the thread.
   const [tabs, setTabs] = useState<Record<string, string[]>>({});
@@ -345,6 +352,8 @@ export default function App() {
       setOpen((o) => ({ ...o, [botId]: chat.id }));
       addTab(botId, chat.id);
     }
+    // Saved right away, so the image stays in the chat even if the reply fails.
+    attachments.filter(isImage).forEach(loadImage);
     const userMsg: Message = {
       id: crypto.randomUUID(),
       role: "user",
@@ -389,10 +398,11 @@ export default function App() {
     let outcome: "finished" | "failed" | "idle" = "finished";
     let written = "";
     try {
-      const { turns, refused, note, session } = await reply({
+      const { turns, prompt, refused, note, session } = await reply({
         botId,
         messages: [...prior, userMsg],
         signal: ctrl.signal,
+        stop: () => ctrl.abort(),
         onStep,
         onText: (delta) => {
           clearTimeout(sent);
@@ -408,7 +418,7 @@ export default function App() {
         outcome = "failed";
         patch((x) => ({ content: x.content || "I can't help with that one.", failed: true }));
       } else {
-        patch({ turns, session });
+        patch({ turns, prompt, session });
         // The note joins the conversation only once a reply was built on it.
         if (note) update(chatId, (m) => m.map((x) => (x.id === userMsg.id ? { ...x, note } : x)));
       }
@@ -501,6 +511,7 @@ export default function App() {
       <SettingsDialog />
       <ManageBotDialog />
       <ShortcutsDialog />
+      <ComputerAsk />
       <TeachTask botName={bot.name} />
       <QuickAsk open={quickAskOpen} onOpenChange={(o) => ui.set({ quickAskOpen: o })} bot={bot} onSend={(t, a) => send(t, a)} />
       <ConnectAppsDialog />
@@ -532,7 +543,7 @@ function loadChats(): Chat[] {
 
 function saveChats(chats: Chat[]) {
   try {
-    localStorage.setItem(CHATS_KEY, JSON.stringify(chats));
+    localStorage.setItem(CHATS_KEY, JSON.stringify(withoutImageData(chats)));
   } catch {
     // Storage full: keep working, the chats just won't survive a restart.
   }

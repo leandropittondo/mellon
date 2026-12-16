@@ -21,6 +21,13 @@ pub fn picker_access(prompt: bool) -> bool {
     imp::ax_trusted(prompt)
 }
 
+/// Whether macOS lets Ownbot capture other apps' windows. With `prompt`, asks
+/// for it when it is off.
+#[tauri::command]
+pub fn screen_access(prompt: bool) -> bool {
+    imp::screen_access(prompt)
+}
+
 #[tauri::command]
 pub async fn element_at(x: f64, y: f64) -> Option<Target> {
     imp::element_at(x, y)
@@ -58,7 +65,7 @@ pub async fn capture_region(x: f64, y: f64, w: f64, h: f64) -> Result<String, St
 }
 
 #[cfg(target_os = "macos")]
-mod imp {
+pub(crate) mod imp {
     use super::Target;
     use core_foundation::base::{CFRelease, CFType, CFTypeRef, TCFType};
     use core_foundation::boolean::CFBoolean;
@@ -71,10 +78,10 @@ mod imp {
     };
     use std::ffi::c_void;
 
-    type AXUIElementRef = CFTypeRef;
-    const AX_OK: i32 = 0;
-    const AX_VALUE_CGPOINT: u32 = 1;
-    const AX_VALUE_CGSIZE: u32 = 2;
+    pub(crate) type AXUIElementRef = CFTypeRef;
+    pub(crate) const AX_OK: i32 = 0;
+    pub(crate) const AX_VALUE_CGPOINT: u32 = 1;
+    pub(crate) const AX_VALUE_CGSIZE: u32 = 2;
 
     #[repr(C)]
     #[derive(Default)]
@@ -85,8 +92,8 @@ mod imp {
 
     #[link(name = "ApplicationServices", kind = "framework")]
     unsafe extern "C" {
-        fn AXUIElementCreateApplication(pid: i32) -> AXUIElementRef;
-        fn AXUIElementCopyElementAtPosition(app: AXUIElementRef, x: f32, y: f32, out: *mut AXUIElementRef) -> i32;
+        pub(crate) fn AXUIElementCreateApplication(pid: i32) -> AXUIElementRef;
+        pub(crate) fn AXUIElementCopyElementAtPosition(app: AXUIElementRef, x: f32, y: f32, out: *mut AXUIElementRef) -> i32;
         fn AXUIElementCopyAttributeValue(el: AXUIElementRef, attr: CFStringRef, out: *mut CFTypeRef) -> i32;
         fn AXValueGetValue(value: CFTypeRef, kind: u32, out: *mut c_void) -> u8;
         fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> u8;
@@ -99,6 +106,11 @@ mod imp {
         unsafe { AXIsProcessTrustedWithOptions(opts.as_concrete_TypeRef()) != 0 }
     }
 
+    pub fn screen_access(prompt: bool) -> bool {
+        let access = core_graphics::access::ScreenCaptureAccess;
+        access.preflight() || (prompt && access.request())
+    }
+
     struct Win {
         pid: i32,
         x: f64,
@@ -109,12 +121,12 @@ mod imp {
         title: String,
     }
 
-    fn num(d: &CFDictionary<CFString, CFType>, key: CFStringRef) -> Option<f64> {
+    pub(crate) fn num(d: &CFDictionary<CFString, CFType>, key: CFStringRef) -> Option<f64> {
         let k = unsafe { CFString::wrap_under_get_rule(key) };
         d.find(&k)?.downcast::<CFNumber>()?.to_f64()
     }
 
-    fn text(d: &CFDictionary<CFString, CFType>, key: CFStringRef) -> String {
+    pub(crate) fn text(d: &CFDictionary<CFString, CFType>, key: CFStringRef) -> String {
         let k = unsafe { CFString::wrap_under_get_rule(key) };
         d.find(&k).and_then(|v| v.downcast::<CFString>()).map(|s| s.to_string()).unwrap_or_default()
     }
@@ -152,7 +164,7 @@ mod imp {
         None
     }
 
-    unsafe fn attr(el: AXUIElementRef, name: &'static str) -> Option<CFType> {
+    pub(crate) unsafe fn attr(el: AXUIElementRef, name: &'static str) -> Option<CFType> {
         let key = CFString::from_static_string(name);
         let mut out: CFTypeRef = std::ptr::null();
         if unsafe { AXUIElementCopyAttributeValue(el, key.as_concrete_TypeRef(), &mut out) } == AX_OK && !out.is_null() {
@@ -162,13 +174,13 @@ mod imp {
         }
     }
 
-    unsafe fn pair(el: AXUIElementRef, name: &'static str, kind: u32) -> Option<(f64, f64)> {
+    pub(crate) unsafe fn pair(el: AXUIElementRef, name: &'static str, kind: u32) -> Option<(f64, f64)> {
         let v = unsafe { attr(el, name) }?;
         let mut p = Pair::default();
         (unsafe { AXValueGetValue(v.as_CFTypeRef(), kind, &mut p as *mut Pair as *mut c_void) } != 0).then_some((p.a, p.b))
     }
 
-    unsafe fn string(el: AXUIElementRef, name: &'static str) -> String {
+    pub(crate) unsafe fn string(el: AXUIElementRef, name: &'static str) -> String {
         unsafe { attr(el, name) }
             .and_then(|v| v.downcast::<CFString>())
             .map(|s| s.to_string())
@@ -226,9 +238,12 @@ mod imp {
 }
 
 #[cfg(not(target_os = "macos"))]
-mod imp {
+pub(crate) mod imp {
     use super::Target;
     pub fn ax_trusted(_prompt: bool) -> bool {
+        false
+    }
+    pub fn screen_access(_prompt: bool) -> bool {
         false
     }
     pub fn element_at(_x: f64, _y: f64) -> Option<Target> {

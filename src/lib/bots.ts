@@ -115,6 +115,9 @@ export type Message = {
   /** The model turns this reply was made of (text, reasoning, tool calls), replayed
    * as they are in later requests. Dropped when the reply is edited. */
   turns?: unknown[];
+  /** The instructions and tools `turns` was made with. The API rejects reasoning
+   * replayed after different ones. */
+  prompt?: string;
   /** On a reply made with Claude Code: its session, continued by the next reply.
    * Dropped when the chat is edited. */
   session?: string;

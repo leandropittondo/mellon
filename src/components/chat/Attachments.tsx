@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import type { Attachment } from "../../lib/bots";
+import { isImage } from "../../lib/images";
 import { VoiceMemoCard } from "./VoiceMemo";
 
 export function formatBytes(n: number) {
@@ -16,7 +17,6 @@ export function formatBytes(n: number) {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-const isImage = (a: Attachment) => a.type.startsWith("image/");
 const isText = (a: Attachment) =>
   a.type.startsWith("text/") ||
   /\.(md|json|ts|tsx|js|py|csv|txt|yml|yaml)$/i.test(a.name);

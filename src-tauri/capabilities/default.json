@@ -5,7 +5,8 @@
   "windows": [
     "main",
     "bot-*",
-    "picker"
+    "picker",
+    "hud-*"
   ],
   "permissions": [
     "core:default",
