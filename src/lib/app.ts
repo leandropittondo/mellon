@@ -41,9 +41,10 @@ export const prefs = createStore(
     vault: [] as VaultItem[],
     /** The list of Bots on the left. */
     railOpen: true,
-    /** Who replies: the person's own Claude Code ("claude-code", their Claude
-     * plan) or an Anthropic API key ("api-key"). */
-    provider: "claude-code" as "claude-code" | "api-key",
+    /** Who replies: DeepSeek through an OpenRouter key ("openrouter"), the
+     * person's own Claude Code ("claude-code", their Claude plan) or Claude
+     * with an Anthropic API key ("api-key"). */
+    replyWith: "openrouter" as "openrouter" | "claude-code" | "api-key",
     /** No longer used: the key moved to the system keychain (see apiKey.ts).
      * Kept so an old saved value can be found and moved. */
     apiKey: "",

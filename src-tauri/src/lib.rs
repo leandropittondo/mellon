@@ -7,6 +7,11 @@ mod picker;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut args = std::env::args();
+    if args.any(|a| a == "--ownbot-save-key") {
+        keychain::save_from_stdin(args.next().unwrap_or_default());
+        return;
+    }
     // Claude Code starts this same binary as Ownbot's memory server.
     if std::env::args().any(|a| a == "--ownbot-memory-mcp") {
         claude::memory_mcp_server();

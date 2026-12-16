@@ -1,4 +1,3 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import type {
   BetaContentBlock,
   BetaImageBlockParam,
@@ -7,16 +6,18 @@ import type {
   BetaToolUnion,
   BetaToolUseBlock,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import type { Api } from "./api";
 import { prefs, ui } from "./app";
 import { type ClaudeContent, ClaudeCodeError, type ClaudeTool, type ClaudeToolResult, runClaude } from "./claudeCode";
 
 // Computer use: the Bot sees and controls one app on this Mac, after the person
 // approves it. Each task runs in a conversation of its own, so its captures
 // never join the chat or get saved: with Anthropic's computer use tools when
-// replies use an API key, or through Claude Code with the same tools. The
+// replies use its API key, or with the same tools of our own through OpenRouter
+// and Claude Code. The
 // native side (computer.rs) keeps every capture and click inside that app.
 
-const RISK_MODEL = "claude-haiku-5-5";
+const PLAN_RISK_MODEL = "claude-haiku-5-5";
 const MAX_ROUNDS = 50;
 const STOP_KEY = "Escape";
 const HALTED = "Not executed: an earlier computer action in this turn failed.";
@@ -74,15 +75,17 @@ const RISK_SYSTEM =
 
 /** Asks a small model about an action its label doesn't explain. Anything but a
  * clear "no" goes to the person. */
-async function looksRisky(client: Anthropic | null, action: string, image: BetaImageBlockParam, signal: AbortSignal) {
+async function looksRisky(api: Api | null, action: string, image: BetaImageBlockParam, signal: AbortSignal) {
   try {
-    if (!client) {
+    if (!api) {
       const content = [{ type: "text", text: `The action: ${action}` }, image] as ClaudeContent[];
-      return !/^no\b/i.test(await runJob({ content, system: RISK_SYSTEM, model: RISK_MODEL, signal }));
+      return !/^no\b/i.test(await runJob({ content, system: RISK_SYSTEM, model: PLAN_RISK_MODEL, signal }));
     }
-    const r = await client.beta.messages.create(
+    const r = await api.client.beta.messages.create(
       {
-        model: RISK_MODEL,
+        ...(api.computerToolset ? {} : api.params),
+        model: api.riskModel,
+        stream: false,
         max_tokens: 2000,
         system: RISK_SYSTEM,
         messages: [{ role: "user", content: [{ type: "text", text: `The action: ${action}` }, image] }],
@@ -155,8 +158,8 @@ const CONTROL: BetaToolUnion[] = [
   },
 ];
 
-// The same tools for Claude Code, which has no computer use of its own here.
-// Each one that acts also returns a screenshot.
+// The same tools for Claude Code and OpenRouter, which have no computer use of
+// their own here. Each one that acts also returns a screenshot.
 const POINT = { type: "array", items: { type: "integer" }, minItems: 2, maxItems: 2 };
 const at = (description: string) => ({ ...POINT, description });
 const HELD = { type: "string", description: "Keys to hold meanwhile, e.g. cmd or shift." };
@@ -196,6 +199,38 @@ const PLAN_CONTROL: ClaudeTool[] = [
   ...CONTROL.flatMap((t) => ("input_schema" in t && t.description ? [{ name: t.name, description: t.description, inputSchema: t.input_schema }] : [])),
 ];
 
+// OpenRouter's hosts resize images in different ways, so pixels from the model
+// often miss. Positions from 0 to 1000 hold at any size; toPixels turns them back.
+const SCALE = 1000;
+const SCALED: Record<string, string> = {
+  coordinate: "[x, y], each from 0 to 1000",
+  start_coordinate: "[x, y] where it starts, each from 0 to 1000",
+  region: "[x0, y0, x1, y1], each from 0 to 1000",
+};
+const scaled = (tools: ClaudeTool[]): BetaToolUnion[] =>
+  tools.map((t) => {
+    const schema = t.inputSchema as { properties?: Record<string, object> };
+    const properties = Object.fromEntries(
+      Object.entries(schema.properties ?? {}).map(([k, v]) => [k, SCALED[k] ? { ...v, description: SCALED[k] } : v]),
+    );
+    return { name: t.name, description: t.description, input_schema: { ...schema, type: "object" as const, properties } };
+  });
+
+function toPixels(input: unknown, size: Pick<Capture, "width" | "height">): unknown {
+  const out = { ...(input as Record<string, unknown>) };
+  for (const k of Object.keys(SCALED)) {
+    if (out[k] == null) continue;
+    const v = out[k];
+    if (!Array.isArray(v) || v.length !== (k === "region" ? 4 : 2) || !v.every((n) => typeof n === "number" && n >= 0 && n <= SCALE))
+      throw new Error(`Invalid ${k}: give ${SCALED[k]}.`);
+    out[k] = v.map((n, i) => {
+      const side = i % 2 ? size.height : size.width;
+      return Math.min(Math.round((n / SCALE) * side), k === "region" ? side : side - 1);
+    });
+  }
+  return out;
+}
+
 /** Runs a one-off Claude Code job and returns its final text. */
 async function runJob(job: Pick<Parameters<typeof runClaude>[0], "content" | "system" | "signal" | "model" | "effort" | "tools" | "onCall"> & { onRound?: () => void }) {
   let result = "";
@@ -217,9 +252,9 @@ async function runJob(job: Pick<Parameters<typeof runClaude>[0], "content" | "sy
   return result.trim();
 }
 
-function systemFor(app: string, control: boolean) {
+function systemFor(app: string, control: boolean, pixels = true) {
   return [
-    `You ${control ? "use" : "look at"} one app, ${app}, on the user's Mac to do a task they asked for. Screenshots show only that app's windows, not the rest of the screen. Coordinates are pixels of the latest screenshot; its size can change between screenshots.`,
+    `You ${control ? "use" : "look at"} one app, ${app}, on the user's Mac to do a task they asked for. Screenshots show only that app's windows, not the rest of the screen. ${pixels ? "Coordinates are pixels of the latest screenshot; its size can change between screenshots." : "Coordinates go from 0 to 1000 on both axes: [0, 0] is the top left corner of the latest screenshot and [1000, 1000] the bottom right, whatever its size or shape."}`,
     control
       ? "The app normally stays in the background: the user's pointer does not move and they keep working in other apps. Work in short steps. Prefer the menu tool and keyboard shortcuts over small targets; the Command key is cmd. End each group of actions with a screenshot and check that it worked before you go on. If something fails twice, try another way. If it still fails, stop and say so."
       : "You can only take screenshots and zoom. You can't click or type.",
@@ -287,8 +322,7 @@ let running = false;
 /** Runs one task and returns the report for the chat. */
 export async function runComputerTask(
   /** Null runs the task through Claude Code, with the person's plan. */
-  client: Anthropic | null,
-  model: string,
+  api: Api | null,
   { app, task, control }: ComputerTask,
   { signal, stop, onStep }: { signal: AbortSignal; stop: () => void; onStep: (text: string) => void },
 ): Promise<{ ok: boolean; result: string }> {
@@ -314,8 +348,8 @@ export async function runComputerTask(
       {
         title: control ? `Let Bot use ${name}?` : `Let Bot look at ${name}?`,
         detail: control
-          ? `“${task}”\n\nBot will see ${name}'s windows, click and type in it until this task is done. What it sees goes to Claude. Text inside the app could try to mislead it, so close anything private first. It asks again before it sends, deletes or pays. Press Esc to stop.`
-          : `“${task}”\n\nBot will see ${name}'s windows for this task. What it sees goes to Claude.`,
+          ? `“${task}”\n\nBot will see ${name}'s windows, click and type in it until this task is done. What it sees goes to ${api?.name ?? "Claude"}. Text inside the app could try to mislead it, so close anything private first. It asks again before it sends, deletes or pays. Press Esc to stop.`
+          : `“${task}”\n\nBot will see ${name}'s windows for this task. What it sees goes to ${api?.name ?? "Claude"}.`,
         allow: control ? "Allow once" : "Let it look",
       },
       signal,
@@ -328,8 +362,8 @@ export async function runComputerTask(
     const info = await call<AppInfo>("computer_start", { app, pid: found?.pid ?? null, control });
     const first = await call<Capture>("computer_screenshot", { region: null });
     onStep(control ? `Using ${info.name}…` : `Looking at ${info.name}…`);
-    const result = client
-      ? await loop(client, model, info, task, control, first, signal, onStep)
+    const result = api
+      ? await loop(api, info, task, control, first, signal, onStep)
       : await loopWithPlan(info, task, control, first, signal, onStep);
     return { ok: true, result };
   } catch (e) {
@@ -344,8 +378,7 @@ export async function runComputerTask(
 }
 
 async function loop(
-  client: Anthropic,
-  model: string,
+  api: Api,
   app: AppInfo,
   task: string,
   control: boolean,
@@ -357,24 +390,27 @@ async function loop(
     { role: "user", content: [{ type: "text", text: `The task: ${task}\n\nThe app now:` }, jpeg(first)] },
   ];
   const state: TaskState = { approved: null, front: false, size: first };
+  const own = api.computerToolset;
+  const tools = own ? (control ? CONTROL : LOOK) : scaled(control ? PLAN_CONTROL : PLAN_LOOK);
   let last = "";
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const message = await client.beta.messages
+    const message = await api.client.beta.messages
       .stream(
         {
-          model,
+          ...(own ? {} : api.params),
+          model: api.model,
           max_tokens: 16000,
           output_config: { effort: "medium" },
           cache_control: { type: "ephemeral" },
-          system: systemFor(app.name, control),
-          tools: control ? CONTROL : LOOK,
+          system: systemFor(app.name, control, own),
+          tools,
           messages,
         },
         { signal },
       )
       .finalMessage();
     last = message.content.map((b: BetaContentBlock) => (b.type === "text" ? b.text : "")).join("").trim() || last;
-    if (message.stop_reason === "refusal") return `Claude declined to go on with this. ${last}`.trim();
+    if (message.stop_reason === "refusal") return `The model declined to go on with this. ${last}`.trim();
     const calls = message.content.filter((b): b is BetaToolUseBlock => b.type === "tool_use");
     if (message.stop_reason !== "tool_use" || !calls.length)
       return message.stop_reason === "max_tokens" ? `Stopped before finishing: the step got too long. ${last}` : last || "Done.";
@@ -391,7 +427,7 @@ async function loop(
         continue;
       }
       try {
-        const content = await step(client, app, c, state, signal, onStep);
+        const content = await step(api, app, own ? c : { ...c, input: toPixels(c.input, state.size) }, state, signal, onStep);
         seen = c.name === "screenshot";
         results.push({ ...tag, content });
       } catch (e) {
@@ -485,7 +521,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
   });
 
 async function step(
-  client: Anthropic | null,
+  api: Api | null,
   app: AppInfo,
   c: Pick<BetaToolUseBlock, "name" | "input">,
   state: TaskState,
@@ -555,7 +591,7 @@ async function step(
       const path = input.path;
       if (!Array.isArray(path) || !path.every((p) => typeof p === "string")) throw new Error("Give the path as a list of names.");
       const name = path.join(" > ");
-      await guard(`Choose ${name} in the menu bar`, async () => DANGER.test(name) || looksRisky(client, `choosing "${name}" in the menu bar of ${app.name}`, await full(), signal), name);
+      await guard(`Choose ${name} in the menu bar`, async () => DANGER.test(name) || looksRisky(api, `choosing "${name}" in the menu bar of ${app.name}`, await full(), signal), name);
       await call("computer_menu", { path });
       await sleep(500, signal);
       return "OK";
@@ -586,7 +622,7 @@ async function step(
           if (!at) return true;
           const { shot, spot } = await around(at[0], at[1]);
           image = `data:image/jpeg;base64,${shot.data}`;
-          return looksRisky(client, `clicking ${el.label ? `${what}, ` : ""}${spot}, in ${app.name}`, jpeg(shot), signal);
+          return looksRisky(api, `clicking ${el.label ? `${what}, ` : ""}${spot}, in ${app.name}`, jpeg(shot), signal);
         },
         danger ? el.label : "",
       );
@@ -600,7 +636,7 @@ async function step(
       });
     }
     case "left_click_drag":
-      await guard("Drag from one place to another", async () => looksRisky(client, `dragging from ${input.start_coordinate} to ${at} in ${app.name}`, await full(), signal));
+      await guard("Drag from one place to another", async () => looksRisky(api, `dragging from ${input.start_coordinate} to ${at} in ${app.name}`, await full(), signal));
       return act({ name: "drag", from: input.start_coordinate, to: at, modifiers: input.text ?? null });
     case "mouse_move":
       return act({ name: "move", x, y });
@@ -619,7 +655,7 @@ async function step(
     case "type": {
       const text = input.text ?? "";
       // A line break can send a message or run a command.
-      await guard(`Type: ${text.slice(0, 400)}`, async () => text.includes("\n") && looksRisky(client, `typing ${JSON.stringify(text.slice(0, 1000))} in ${app.name}, where each line break presses Return`, await full(), signal));
+      await guard(`Type: ${text.slice(0, 400)}`, async () => text.includes("\n") && looksRisky(api, `typing ${JSON.stringify(text.slice(0, 1000))} in ${app.name}, where each line break presses Return`, await full(), signal));
       return act({ name: "type", text });
     }
     case "key": {
@@ -627,7 +663,7 @@ async function step(
       await guard(`Press ${key}`, async () => {
         if (SAFE_KEY.test(key)) return false;
         if (/^(backspace|delete|space)$/i.test(key) && (await call<Element>("computer_inspect", { point: null })).text) return false;
-        return looksRisky(client, `pressing ${key} in ${app.name}`, await full(), signal);
+        return looksRisky(api, `pressing ${key} in ${app.name}`, await full(), signal);
       });
       return act({ name: "key", text: key, repeat: Math.max(1, Math.round(input.repeat ?? 1)) });
     }

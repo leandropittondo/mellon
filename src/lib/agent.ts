@@ -6,18 +6,15 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUnion,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import { getApiKey } from "./apiKey";
 import { botStore, prefs, updateBot } from "./app";
 import { type ClaudeContent, type ClaudeEvent, ClaudeCodeError, claudeStatus, runClaude, userText } from "./claudeCode";
+import { type Api, MissingKeyError, openApi } from "./api";
 import { readTask, runComputerTask } from "./computer";
 import { type ImageBlock, MAX_IMAGES, imageBlocks, isImage } from "./images";
 import type { Bot, Message } from "./bots";
 
-export const MODEL = "claude-opus-5-5";
 const MEMORY_LIMIT = 40;
 const MEMORY_TEXT_LIMIT = 300;
-
-export class MissingKeyError extends Error {}
 
 /** What the Bot is doing right now, in the words the chat shows. */
 export type Step =
@@ -121,11 +118,11 @@ const CLAUDE_CODE_TOOLS = TOOLS.flatMap((t) =>
 
 // Saved turns hold reasoning that is valid only after the same instructions and
 // tools, so each reply remembers which ones it had.
-const PROMPT_ID = (() => {
+const promptId = (model: string) => {
   let h = 0;
-  for (const c of JSON.stringify([MODEL, SYSTEM, TOOLS])) h = (h * 31 + c.charCodeAt(0)) | 0;
+  for (const c of JSON.stringify([model, SYSTEM, TOOLS])) h = (h * 31 + c.charCodeAt(0)) | 0;
   return h.toString(36);
-})();
+};
 
 function textOf(input: unknown): string | null {
   if (!input || typeof input !== "object") return null;
@@ -214,7 +211,7 @@ function userContent(text: string, m: Message, images: Map<string, ImageBlock>) 
 /** The API conversation for a chat: each reply replays the exact turns it was
  * made of, and each note goes back where it was sent, so the history only ever
  * grows at the end. */
-export async function history(messages: Message[]): Promise<BetaMessageParam[]> {
+export async function history(messages: Message[], prompt: string): Promise<BetaMessageParam[]> {
   const images = await imageBlocks(messages);
   const out: BetaMessageParam[] = [];
   // Past the image limit the oldest ones leave the history, which makes the
@@ -227,7 +224,7 @@ export async function history(messages: Message[]): Promise<BetaMessageParam[]> 
       const content = userContent(userText(m, messages), m, images);
       if (content.length) out.push({ role: "user", content });
       if (m.note) out.push({ role: "system", content: m.note });
-    } else if (m.turns?.length && m.prompt === PROMPT_ID && !changed) out.push(...(m.turns as BetaMessageParam[]));
+    } else if (m.turns?.length && m.prompt === prompt && !changed) out.push(...(m.turns as BetaMessageParam[]));
     else if (m.content.trim())
       out.push({ role: "assistant", content: m.content });
   }
@@ -255,7 +252,7 @@ type ReplyResult = {
 };
 
 export function reply(args: ReplyArgs): Promise<ReplyResult> {
-  return prefs.get().provider === "claude-code"
+  return prefs.get().replyWith === "claude-code"
     ? replyWithClaudeCode(args)
     : replyWithApiKey(args);
 }
@@ -268,9 +265,8 @@ async function replyWithApiKey({
   onText,
   onStep,
 }: ReplyArgs): Promise<ReplyResult> {
-  const apiKey = (await getApiKey())?.trim();
-  if (!apiKey) throw new MissingKeyError("No API key");
-  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const api = await openApi();
+  const prompt = promptId(api.model);
   const bot = botStore.get().bots.find((b) => b.id === botId);
   if (!bot) throw new Error("Bot not found");
 
@@ -279,7 +275,7 @@ async function replyWithApiKey({
   const delivered = [...messages].reverse().find((m) => m.note)?.note;
   const fresh = profileNote(bot);
   const note = fresh !== delivered ? fresh : undefined;
-  const convo = await history(messages);
+  const convo = await history(messages, prompt);
   if (note) convo.push({ role: "system", content: note });
 
   const turns: BetaMessageParam[] = [];
@@ -287,12 +283,11 @@ async function replyWithApiKey({
   onStep({ kind: "thinking" });
 
   for (let round = 0; round < 8; round++) {
-    const stream = client.beta.messages.stream(
+    const stream = api.client.beta.messages.stream(
       {
-        model: MODEL,
+        ...api.params,
+        model: api.model,
         max_tokens: 16000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
         output_config: { effort: "low" },
         cache_control: { type: "ephemeral" },
         system: SYSTEM,
@@ -334,7 +329,7 @@ async function replyWithApiKey({
     // A refusal can cut a tool call off mid-input: never run that turn's tools.
     if (message.stop_reason === "refusal")
       return { turns, refused: true, note };
-    turns.push({ role: "assistant", content: message.content });
+    turns.push(...api.toHistory(message.content));
     if (message.stop_reason === "pause_turn") continue;
 
     const calls = message.content.filter((b) => b.type === "tool_use");
@@ -345,7 +340,7 @@ async function replyWithApiKey({
     for (const c of calls) {
       const { ok, result } =
         c.name === "use_computer"
-          ? await useComputer(client, c.input, { signal, stop, onStep })
+          ? await useComputer(api, c.input, { signal, stop, onStep })
           : runTool(botId, c.name, c.input);
       results.push({ type: "tool_result", tool_use_id: c.id, content: result, is_error: !ok });
     }
@@ -353,17 +348,17 @@ async function replyWithApiKey({
     turns.push({ role: "user", content: results });
     onStep({ kind: "thinking" });
   }
-  return { turns, prompt: PROMPT_ID, refused: false, note };
+  return { turns, prompt, refused: false, note };
 }
 
 async function useComputer(
-  client: Anthropic | null,
+  api: Api | null,
   input: unknown,
   { signal, stop, onStep }: Pick<ReplyArgs, "signal" | "stop" | "onStep">,
 ) {
   const task = readTask(input);
   if (!task) return { ok: false, result: "Invalid input: give app, task and mode." };
-  const r = await runComputerTask(client, MODEL, task, {
+  const r = await runComputerTask(api, task, {
     signal,
     stop,
     onStep: (text) => onStep({ kind: "acting", text }),
@@ -496,6 +491,8 @@ export function needsSetup(e: unknown) {
 
 /** A failed reply, in words for the chat. */
 export function friendlyError(e: unknown): string {
+  const viaOpenRouter = prefs.get().replyWith === "openrouter";
+  const service = viaOpenRouter ? "OpenRouter" : "Claude";
   if (e instanceof ClaudeCodeMissing)
     return "Claude Code isn't installed on this computer. See Settings, under Bot.";
   if (e instanceof ClaudeCodeSignedOut)
@@ -512,14 +509,16 @@ export function friendlyError(e: unknown): string {
       : "You've reached your Claude plan's usage limit. Try again later.";
   }
   if (e instanceof MissingKeyError)
-    return "I need an Anthropic API key before I can reply. Add one in Settings, under Bot.";
-  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError)
+    return `I need an ${viaOpenRouter ? "OpenRouter" : "Anthropic"} API key before I can reply. Add one in Settings, under Bot.`;
+  if (e instanceof Anthropic.APIError && e.status === 402)
+    return "Your OpenRouter account is out of credits. Add some at openrouter.ai/credits and try again.";
+  if (e instanceof Anthropic.AuthenticationError || (e instanceof Anthropic.PermissionDeniedError && !viaOpenRouter))
     return "That API key didn't work. Check it in Settings, under Bot.";
   if (e instanceof Anthropic.RateLimitError)
     return "Too many requests right now. Try again in a minute.";
   if (e instanceof Anthropic.APIConnectionError)
-    return "I couldn't reach Claude. Check your connection and try again.";
+    return `I couldn't reach ${service}. Check your connection and try again.`;
   if (e instanceof Anthropic.APIError && (e.status ?? 0) >= 500)
-    return "Claude is having trouble right now. Try again in a moment.";
+    return `${service} is having trouble right now. Try again in a moment.`;
   return `Something went wrong: ${e instanceof Error ? e.message : String(e)}`;
 }

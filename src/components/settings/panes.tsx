@@ -14,7 +14,7 @@ import {
 import { Menu } from "@base-ui/react/menu";
 import { useEffect, useState } from "react";
 import { prefs, type Rule, type VaultItem } from "../../lib/app";
-import { apiKeyHint, deleteApiKey, saveApiKey } from "../../lib/apiKey";
+import { apiKeyHint, deleteApiKey, type KeyProvider, saveApiKey } from "../../lib/apiKey";
 import { claudeStatus, type ClaudeStatus } from "../../lib/claudeCode";
 import { useStore } from "../../lib/store";
 import { useTheme, type ThemePref } from "../../lib/theme";
@@ -477,7 +477,7 @@ export function BotPane() {
   const auto = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <Pane>
-      <ApiKeySection />
+      <ModelSection />
       <Section title="Personalization">
         <Card>
           <Row label="Time zone">
@@ -1036,20 +1036,71 @@ export function Field({
   );
 }
 
+function ModelSection() {
+  const [replyWith, setReplyWith] = usePref("replyWith");
+  return (
+    <Section title="Model">
+      <Card>
+        <Row label="Reply with">
+          <Select
+            label="Reply with"
+            value={replyWith}
+            onChange={(v) => setReplyWith(v as typeof replyWith)}
+            options={[
+              { value: "openrouter", label: "OpenRouter" },
+              { value: "claude-code", label: "Your Claude plan" },
+              { value: "api-key", label: "Anthropic API key" },
+            ]}
+          />
+        </Row>
+        {replyWith === "claude-code" ? (
+          <ClaudeCodePanel />
+        ) : replyWith === "openrouter" ? (
+          <ApiKeyPanel
+            key="openrouter"
+            provider="openrouter"
+            label="OpenRouter API key"
+            about="Your Bots reply with DeepSeek V4.1 Flash, paid with your OpenRouter credits. The key is kept in your system Keychain."
+            placeholder="sk-or-..."
+          />
+        ) : (
+          <ApiKeyPanel
+            key="anthropic"
+            provider="anthropic"
+            label="Anthropic API key"
+            about="Your Bots reply with Claude using this key. It is kept in your system Keychain."
+            placeholder="sk-ant-..."
+          />
+        )}
+      </Card>
+    </Section>
+  );
+}
+
 // The key is saved in the system keychain. Settings only ever sees its last
 // four characters.
-function ApiKeySection() {
+function ApiKeyPanel({
+  provider,
+  label,
+  about,
+  placeholder,
+}: {
+  provider: KeyProvider;
+  label: string;
+  about: string;
+  placeholder: string;
+}) {
   const [hint, setHint] = useState<string | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   useEffect(() => {
-    apiKeyHint().then(setHint, () => setHint(null));
-  }, []);
+    apiKeyHint(provider).then(setHint, () => setHint(null));
+  }, [provider]);
   async function save() {
     const v = draft.trim();
     if (!v) return setEditing(false);
     try {
-      setHint(await saveApiKey(v));
+      setHint(await saveApiKey(provider, v));
       setDraft("");
       setEditing(false);
       toast("API key saved in your Keychain", { type: "success" });
@@ -1059,85 +1110,63 @@ function ApiKeySection() {
   }
   async function remove() {
     try {
-      await deleteApiKey();
+      await deleteApiKey(provider);
       setHint(null);
       toast("API key removed");
     } catch (e) {
       toast("Couldn't remove the key", { description: String(e) });
     }
   }
-  const [provider, setProvider] = usePref("provider");
   const showInput = hint === null || editing;
   return (
-    <Section title="Model">
-      <Card>
-        <Row label="Reply with">
-          <Select
-            label="Reply with"
-            value={provider}
-            onChange={(v) => setProvider(v as typeof provider)}
-            options={[
-              { value: "claude-code", label: "Your Claude plan" },
-              { value: "api-key", label: "Anthropic API key" },
-            ]}
+    <div className="mx-4 flex flex-col gap-2 py-3">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-x15">{label}</span>
+        <span className="text-x13 text-ink-tertiary">{about}</span>
+      </div>
+      {hint === undefined ? null : showInput ? (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
+          <TextInput
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            autoFocus={editing}
+            placeholder={placeholder}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            aria-label={label}
           />
-        </Row>
-        {provider === "claude-code" ? (
-          <ClaudeCodePanel />
-        ) : (
-        <div className="mx-4 flex flex-col gap-2 py-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-x15">Anthropic API key</span>
-            <span className="text-x13 text-ink-tertiary">
-              Your Bots reply with Claude using this key. It is kept in your system Keychain.
-            </span>
-          </div>
-          {hint === undefined ? null : showInput ? (
-            <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                save();
+          <Button type="submit" variant="primary" disabled={!draft.trim()}>
+            Save
+          </Button>
+          {editing && (
+            <Button
+              onClick={() => {
+                setDraft("");
+                setEditing(false);
               }}
             >
-              <TextInput
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                autoFocus={editing}
-                placeholder="sk-ant-..."
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                aria-label="Anthropic API key"
-              />
-              <Button type="submit" variant="primary" disabled={!draft.trim()}>
-                Save
-              </Button>
-              {editing && (
-                <Button
-                  onClick={() => {
-                    setDraft("");
-                    setEditing(false);
-                  }}
-                >
-                  Cancel
-                </Button>
-              )}
-            </form>
-          ) : (
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 flex-1 items-center gap-2 rounded-[10px] bg-accent-soft px-3 text-x14 text-accent">
-                <CheckCircleIcon size={16} />
-                Saved in your Keychain, ending in {hint}
-              </div>
-              <Button onClick={() => setEditing(true)}>Replace</Button>
-              <Button onClick={remove}>Remove</Button>
-            </div>
+              Cancel
+            </Button>
           )}
+        </form>
+      ) : (
+        <div className="flex items-center gap-2">
+          <div className="flex h-9 flex-1 items-center gap-2 rounded-[10px] bg-accent-soft px-3 text-x14 text-accent">
+            <CheckCircleIcon size={16} />
+            Saved in your Keychain, ending in {hint}
+          </div>
+          <Button onClick={() => setEditing(true)}>Replace</Button>
+          <Button onClick={remove}>Remove</Button>
         </div>
-        )}
-      </Card>
-    </Section>
+      )}
+    </div>
   );
 }
 
