@@ -96,6 +96,8 @@ export type Chat = {
   /** The waiting messages stay put until the user lets them go: the reply before
    * them was stopped or failed. */
   held?: boolean;
+  /** Stands for the messages up to `upTo` in what the model gets. */
+  summary?: { upTo: string; text: string };
   /** The routine that writes in this chat. */
   routineId?: string;
 };

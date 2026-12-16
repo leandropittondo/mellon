@@ -9,6 +9,7 @@ import { botStore, prefs } from "./app";
 import { type ClaudeContent, type ClaudeEvent, ClaudeCodeError, claudeStatus, runClaude, userText } from "./claudeCode";
 import { MissingKeyError, openApi } from "./api";
 import { chats } from "./chats";
+import { afterSummary, compact } from "./compact";
 import { connectionsOf } from "./connections";
 import { fileText, type Seen, seenIn } from "./files";
 import { isImage } from "./images";
@@ -80,9 +81,9 @@ function profileNote(bot: Bot): string {
 
 // Saved turns hold reasoning that is valid only after the same instructions and
 // tools, so each reply remembers which ones it had.
-const promptId = (model: string) => {
+const promptId = (model: string, summary = "") => {
   let h = 0;
-  for (const c of JSON.stringify([model, SYSTEM, TOOLS])) h = (h * 31 + c.charCodeAt(0)) | 0;
+  for (const c of JSON.stringify([model, SYSTEM, TOOLS, summary])) h = (h * 31 + c.charCodeAt(0)) | 0;
   return h.toString(36);
 };
 
@@ -132,11 +133,14 @@ function words(m: Message, all: Message[], seen: Seen) {
   return m.routine ? `[Routine "${m.routine}", ${new Date(m.at ?? Date.now()).toString()}]\n${text}` : text;
 }
 
+const summaryText = (summary: string) => `[Ownbot: the first part of this chat, summarized.]\n\n${summary}`;
+
 /** The API conversation for a chat: each reply replays the exact turns it was
  * made of, and each note goes back where it was sent, so the history only ever
  * grows at the end. */
-async function history(messages: Message[], prompt: string, seen: Seen): Promise<BetaMessageParam[]> {
+async function history(messages: Message[], all: Message[], prompt: string, seen: Seen, summary?: string): Promise<BetaMessageParam[]> {
   const out: BetaMessageParam[] = [];
+  if (summary) out.push({ role: "user", content: summaryText(summary) }, { role: "assistant", content: "OK." });
   // Past the image limit the oldest ones leave the history, which makes the
   // reasoning after them invalid too: those replies go as text.
   let changed = false;
@@ -144,7 +148,7 @@ async function history(messages: Message[], prompt: string, seen: Seen): Promise
     if (m.pending || m.failed) continue;
     if (m.role === "user") {
       if (seen.full && m.attachments?.some((a) => isImage(a) && !seen.images.has(a.id))) changed = true;
-      const content = userContent(words(m, messages, seen), m, seen);
+      const content = userContent(words(m, all, seen), m, seen);
       if (content.length) out.push({ role: "user", content });
       if (m.note) out.push({ role: "system", content: m.note });
     } else if (m.turns?.length && m.prompt === prompt && !changed) out.push(...(m.turns as BetaMessageParam[]));
@@ -196,23 +200,28 @@ async function replyWithApiKey(args: ReplyArgs): Promise<ReplyResult> {
   const say = sayFor(soFar(args).messages);
   onStep({ kind: "thinking", text: say.thinking });
 
-  const { messages } = soFar(args);
-  const seen = await seenIn(messages);
-  const prompt = promptId(api.model);
+  let chat = soFar(args);
+  let seen = await seenIn(afterSummary(chat).messages);
+  const inFiles = [...seen.texts.values()].reduce((n, t) => n + Math.min(t.length, 30_000), 0);
+  await compact(api, chatId, inFiles, signal, () => onStep({ kind: "remembering", text: say.summarising }));
+  chat = soFar(args);
+  const { summary, messages } = afterSummary(chat);
+  if (summary) seen = await seenIn(messages);
+  const prompt = promptId(api.model, summary);
 
   // A note goes after the new message only when the Bot's profile changed
   // since the last one this chat delivered.
   const delivered = [...messages].reverse().find((m) => m.note)?.note;
   const fresh = profileNote(bot);
   const note = fresh !== delivered ? fresh : undefined;
-  const convo = await history(messages, prompt, seen);
+  const convo = await history(messages, chat.messages, prompt, seen, summary);
   if (note) convo.push({ role: "system", content: note });
 
   const turns: BetaMessageParam[] = [];
   const context: ToolContext = { botId, chatId, messageId, api, signal, stop, onStep, say };
   let retries = 0;
   let room = MAX_RESULTS;
-  const narrate = narrator(api, userText(messages[messages.length - 1], messages), signal, (text) =>
+  const narrate = narrator(api, userText(messages[messages.length - 1], chat.messages), signal, (text) =>
     onStep({ kind: "narrating", text }),
   );
   onStep({ kind: "thinking", text: say.thinking });
@@ -336,7 +345,8 @@ async function replyWithClaudeCode(args: ReplyArgs): Promise<ReplyResult> {
   if (status && !status.installed) throw new ClaudeCodeMissing();
   if (status && !status.loggedIn) throw new ClaudeCodeSignedOut();
 
-  const { messages } = soFar(args);
+  const chat = soFar(args);
+  const { summary, messages } = afterSummary(chat);
   const last = messages[messages.length - 1];
   const earlier = messages.slice(0, -1).filter((m) => !m.failed);
   // Continue the Claude Code session of the latest reply. Without one (first
@@ -348,17 +358,18 @@ async function replyWithClaudeCode(args: ReplyArgs): Promise<ReplyResult> {
   const seen = await seenIn(resume ? [last] : [...earlier, last]);
   const content: ClaudeContent[] = [];
   if (!resume && earlier.length) {
+    if (summary) content.push({ type: "text", text: summaryText(summary) });
     content.push({ type: "text", text: "The chat so far:" });
     for (const m of earlier) {
-      const text = m.role === "user" ? words(m, messages, seen) : m.content.trim();
+      const text = m.role === "user" ? words(m, chat.messages, seen) : m.content.trim();
       if (text) content.push(...userContent(`${m.role === "user" ? "User" : "You"}: ${text}`, m, seen));
     }
     content.push({ type: "text", text: "The user's new message:" });
   }
-  content.push(...userContent(words(last, messages, seen), last, seen));
+  content.push(...userContent(words(last, chat.messages, seen), last, seen));
   if (signal.aborted) return { refused: false };
 
-  const say = sayFor(messages);
+  const say = sayFor(chat.messages);
   const context: ToolContext = { botId, chatId, messageId, api: null, signal, stop, onStep, say };
   onStep({ kind: "thinking", text: say.thinking });
   let wrote = false;

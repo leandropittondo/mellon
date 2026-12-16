@@ -77,12 +77,12 @@ export const updateMessage = (chatId: string, id: string, change: Partial<Messag
     save,
   );
 
-/** Rewrites the past: the model's stored turns (reasoning, tool calls) no longer
- * match it, so the chat goes back to plain text. */
+/** Rewrites the past: the model's stored turns (reasoning, tool calls) and the
+ * summary no longer match it, so the chat goes back to plain text. */
 export const rewrite = (chatId: string, fn: (messages: Message[]) => Message[]) =>
   chats.update(chatId, (c) => {
     const messages = fn(c.messages).map((m) => ({ ...m, turns: undefined, session: undefined }));
-    return { ...c, messages };
+    return { ...c, messages, summary: undefined };
   });
 
 export const updateQueue = (chatId: string, fn: (q: QueuedMessage[]) => QueuedMessage[]) =>

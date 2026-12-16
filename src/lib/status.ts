@@ -25,6 +25,7 @@ const EN = {
   charting: "Making the chart…",
   following: (skill: string) => `Following “${skill}”…`,
   learning: "Saving the skill…",
+  summarising: "Summarizing the chat so far…",
 };
 export type StatusText = typeof EN;
 /** A line in whichever language the chat is in. */
@@ -51,6 +52,7 @@ const PT: StatusText = {
   charting: "Montando o gráfico…",
   following: (skill) => `Seguindo “${skill}”…`,
   learning: "Salvando a skill…",
+  summarising: "Resumindo a conversa até aqui…",
 };
 
 const ES: StatusText = {
@@ -74,6 +76,7 @@ const ES: StatusText = {
   charting: "Haciendo el gráfico…",
   following: (skill) => `Siguiendo “${skill}”…`,
   learning: "Guardando la skill…",
+  summarising: "Resumiendo el chat hasta aquí…",
 };
 
 // Frequent words that tell the three apart. Words two of them share are left out.
