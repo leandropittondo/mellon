@@ -159,7 +159,7 @@ export function MessageRow({
           </span>
         </div>
       )}
-      {files}
+      {isUser && files}
       <div
         className={`flex max-w-full items-start gap-2 ${isUser ? "flex-row-reverse" : ""} ${m.questions?.length ? "w-full" : ""}`}
       >
@@ -207,6 +207,7 @@ export function MessageRow({
         )}
         {!m.pending && !editing && actions}
       </div>
+      {!isUser && files}
       <div
         className={`flex items-center gap-2 ${isUser ? "flex-row-reverse" : ""}`}
       >

@@ -135,6 +135,7 @@ async function history(messages: Message[], prompt: string, seen: Seen): Promise
       if (m.note) out.push({ role: "system", content: m.note });
     } else if (m.turns?.length && m.prompt === prompt && !changed) out.push(...(m.turns as BetaMessageParam[]));
     else if (m.content.trim()) out.push({ role: "assistant", content: m.content });
+    else if (m.attachments?.length) out.push({ role: "assistant", content: `(Made ${m.attachments.map((a) => a.name).join(", ")}.)` });
   }
   return out;
 }
@@ -232,6 +233,8 @@ async function replyWithApiKey(args: ReplyArgs): Promise<ReplyResult> {
       if (event.content_block.type !== "thinking") narrate.stop();
       // Show the search as soon as it starts, not when its query is complete.
       if (event.content_block.type === "server_tool_use") onStep({ kind: "searching", text: say.searching });
+      // A file takes a while to write out.
+      if (event.content_block.type === "tool_use" && event.content_block.name === "save_file") onStep({ kind: "writing", text: say.writing });
     });
 
     let message: BetaMessage;

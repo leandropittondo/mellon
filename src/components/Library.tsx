@@ -1,99 +1,70 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { Tooltip } from "@base-ui/react/tooltip";
 import {
+  BrowserIcon,
   CaretRightIcon,
   CheckIcon,
+  DotsThreeIcon,
   FileTextIcon,
   ImageIcon,
   MagnifyingGlassIcon,
   StarIcon,
 } from "@phosphor-icons/react";
-import type { Bot } from "../lib/bots";
-
-type Kind = "page" | "media" | "file";
-type Item = { id: string; title: string; kind: Kind; at: Date };
+import type { Attachment, Bot } from "../lib/bots";
+import { chats } from "../lib/chats";
+import { useCollection } from "../lib/db";
+import { isImage } from "../lib/images";
+import { download, isPage, library, type LibraryItem, removeFromLibrary } from "../lib/library";
+import { goTo } from "../lib/view";
+import { toast } from "./ui/Toast";
 
 const DAY = 86_400_000;
-const now = Date.now();
-// Placeholder library until files are wired to a backend.
-const ITEMS: Item[] = [
-  {
-    id: "1",
-    title: "Screenshot 2026-12-12 at 09.57.09.png",
-    kind: "media",
-    at: new Date(now - 2 * 3_600_000),
-  },
-  {
-    id: "2",
-    title: "Weekly founder routine",
-    kind: "file",
-    at: new Date(now - 5 * 3_600_000),
-  },
-  { id: "3", title: "Home page", kind: "page", at: new Date(now - 32 * DAY) },
-  {
-    id: "4",
-    title: "Developers page",
-    kind: "page",
-    at: new Date(now - 34 * DAY),
-  },
-  {
-    id: "5",
-    title: "Product teams page",
-    kind: "page",
-    at: new Date(now - 36 * DAY),
-  },
-  {
-    id: "6",
-    title: "Developers page on mobile",
-    kind: "page",
-    at: new Date(now - 40 * DAY),
-  },
-];
 
 const FILTERS = [
   { value: "all", label: "All" },
   { value: "page", label: "Pages" },
-  { value: "media", label: "Media" },
   { value: "file", label: "Files" },
+  { value: "starred", label: "Starred" },
 ] as const;
 type Filter = (typeof FILTERS)[number]["value"];
 
-const KIND_LABEL: Record<Kind, string> = {
-  page: "Page",
-  media: "Image",
-  file: "File",
-};
-
-// Geometry: 36px pill search, 26px filter chips 8px apart (selected
-// chip inverts), then groups titled like Activity sections, each a white card
-// with 4px padding and 36px rows that reveal the age and a star on hover.
-export function Library({ bot }: { bot: Bot }) {
+// Files this Bot made. Geometry: 36px pill search, 26px filter chips 8px apart
+// (selected chip inverts), then groups titled like Activity sections, each a
+// white card with 4px padding and 36px rows that reveal the age, a star and a
+// menu on hover.
+export function Library({ bot, onOpen }: { bot: Bot; onOpen: (a: Attachment) => void }) {
+  const mine = useCollection(library).filter((i) => i.botId === bot.id);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [order, setOrder] = useState<"desc" | "asc">("desc");
+  const [by, setBy] = useState<"date" | "name">("date");
   const [grouped, setGrouped] = useState(true);
-  const [starred, setStarred] = useState<Set<string>>(new Set());
 
-  const groups = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const items = ITEMS.filter(
+  const q = query.trim().toLowerCase();
+  const items = mine
+    .filter(
       (i) =>
-        (filter === "all" || i.kind === filter) &&
-        i.title.toLowerCase().includes(q),
-    ).sort((a, b) =>
-      order === "desc"
-        ? b.at.getTime() - a.at.getTime()
-        : a.at.getTime() - b.at.getTime(),
+        (filter === "all" || (filter === "starred" ? i.starred : isPage(i) === (filter === "page"))) &&
+        i.name.toLowerCase().includes(q),
+    )
+    .sort((a, b) => (by === "name" ? b.name.localeCompare(a.name) : b.createdAt - a.createdAt));
+  if (order === "asc") items.reverse();
+  const recent = (i: LibraryItem) => Date.now() - i.createdAt < DAY;
+  const groups = (
+    grouped && by === "date"
+      ? [
+          { title: "Last 24 hours", items: items.filter(recent) },
+          { title: "Older", items: items.filter((i) => !recent(i)) },
+        ]
+      : [{ title: "", items }]
+  ).filter((g) => g.items.length);
+
+  if (!mine.length)
+    return (
+      <p className="m-0 px-2.5 text-center text-x14 leading-[20px] text-ink-tertiary">
+        Documents, pages and charts {bot.name} makes for you are kept here. Ask for one in a chat.
+      </p>
     );
-    if (!grouped) return items.length ? [{ title: "", items }] : [];
-    const today = items.filter((i) => now - i.at.getTime() < DAY);
-    const older = items.filter((i) => now - i.at.getTime() >= DAY);
-    return [
-      { title: "Today", items: today },
-      { title: "Older", items: older },
-    ].filter((g) => g.items.length);
-  }, [query, filter, order, grouped]);
 
   return (
     <div className="flex flex-col">
@@ -107,7 +78,7 @@ export function Library({ bot }: { bot: Bot }) {
         />
       </label>
 
-      <div className="mt-6 flex items-center gap-2 pl-1.5">
+      <div className="mt-6 flex items-center gap-1.5">
         {FILTERS.map((f) => (
           <button
             key={f.value}
@@ -123,114 +94,81 @@ export function Library({ bot }: { bot: Bot }) {
           onOrder={setOrder}
           grouped={grouped}
           onGrouped={setGrouped}
+          by={by}
+          onBy={setBy}
         />
       </div>
 
-      <Tooltip.Provider delay={400} closeDelay={0}>
-        <div className="mt-6 flex flex-col gap-[26px]">
-          {groups.map((g) => (
-            <section key={g.title || "all"} className="flex flex-col gap-2.5">
-              {g.title && (
-                <h3 className="flex h-4 items-center px-2.5 text-x14 text-ink-secondary">
-                  {g.title}
-                </h3>
-              )}
-              <div className="flex flex-col rounded-xl bg-elevated p-1 shadow-[0_0_0_0.5px_var(--c-border-3)]">
-                {g.items.map((item) => (
-                  <Row
-                    key={item.id}
-                    item={item}
-                    bot={bot}
-                    starred={starred.has(item.id)}
-                    onStar={() =>
-                      setStarred((s) => {
-                        const next = new Set(s);
-                        if (next.has(item.id)) next.delete(item.id);
-                        else next.add(item.id);
-                        return next;
-                      })
-                    }
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-          {groups.length === 0 && (
-            <p className="pt-2 text-center text-x14 text-ink-tertiary">
-              No matches.
-            </p>
-          )}
-        </div>
-      </Tooltip.Provider>
+      <div className="mt-6 flex flex-col gap-[26px]">
+        {groups.map((g) => (
+          <section key={g.title || "all"} className="flex flex-col gap-2.5">
+            {g.title && (
+              <h3 className="m-0 flex h-4 items-center px-2.5 text-x14 font-normal text-ink-secondary">
+                {g.title}
+              </h3>
+            )}
+            <div className="flex flex-col rounded-xl bg-elevated p-1 shadow-[0_0_0_0.5px_var(--c-border-3)]">
+              {g.items.map((item) => (
+                <Row key={item.id} item={item} onOpen={() => onOpen(item)} />
+              ))}
+            </div>
+          </section>
+        ))}
+        {groups.length === 0 && (
+          <p className="m-0 pt-2 text-center text-x14 text-ink-tertiary">No matches</p>
+        )}
+      </div>
     </div>
   );
 }
 
-function Row({
-  item,
-  bot,
-  starred,
-  onStar,
-}: {
-  item: Item;
-  bot: Bot;
-  starred: boolean;
-  onStar: () => void;
-}) {
+const HOVER = "items-center justify-center rounded-md text-ink-secondary outline-none hover:text-ink focus-visible:flex";
+
+function Row({ item, onOpen }: { item: LibraryItem; onOpen: () => void }) {
+  const Icon = isPage(item) ? BrowserIcon : isImage(item) ? ImageIcon : FileTextIcon;
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger
-        render={<div role="button" tabIndex={0} />}
-        className="group flex h-9 items-center gap-2.5 rounded-lg px-2 transition-colors duration-[120ms] hover:bg-hover"
-      >
-        <KindIcon kind={item.kind} />
-        <span className="min-w-0 flex-1 truncate text-x14">{item.title}</span>
-        <span className="hidden items-center gap-2 group-hover:flex">
-          <span className="text-x14 text-ink-tertiary">
-            {relativeAge(item.at)}
-          </span>
+    <div className="group flex h-9 items-center gap-1 rounded-lg pr-1 pl-2 transition-colors duration-[120ms] hover:bg-hover has-[[data-popup-open]]:bg-hover">
+      <button onClick={onOpen} title={`${item.name}\n${new Date(item.createdAt).toLocaleString()}`} className="flex h-full min-w-0 flex-1 items-center gap-2.5 text-left outline-none">
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-hover text-ink-tertiary shadow-[inset_0_0_0_0.5px_var(--c-border-3)]">
+          <Icon size={12} />
         </span>
-        <button
-          aria-label={starred ? "Unstar" : "Star"}
-          onClick={(e) => {
-            e.stopPropagation();
-            onStar();
-          }}
-          className={`-mr-1 size-6 items-center justify-center rounded-md text-ink-secondary hover:text-ink ${starred ? "flex" : "hidden group-hover:flex"}`}
-        >
-          <StarIcon size={16} weight={starred ? "fill" : "regular"} />
-        </button>
-      </Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Positioner side="top" sideOffset={6} align="center">
-          <Tooltip.Popup className="popover w-[248px] overflow-hidden rounded-[14px] bg-elevated shadow-[var(--shadow-popover)]">
-            <div className="h-24 bg-[linear-gradient(135deg,#f3eee6,#e9e2d6)]" />
-            <div className="flex flex-col gap-1 px-3 pt-2.5 pb-3">
-              <span className="text-x13 text-ink-tertiary">
-                {KIND_LABEL[item.kind]}
-              </span>
-              <span className="truncate text-x14 font-medium">
-                {item.title}
-              </span>
-              <span className="mt-1 flex items-center gap-1.5 text-x13 text-ink-secondary">
-                <span
-                  className="size-3.5 rounded-full"
-                  style={{ background: bot.accent }}
+        <span className="min-w-0 flex-1 truncate text-x14">{item.name}</span>
+        <span className="hidden text-x14 text-ink-tertiary group-hover:block">{relativeAge(item.createdAt)}</span>
+      </button>
+      <button
+        aria-label={item.starred ? "Unstar" : "Star"}
+        onClick={() => library.update(item.id, { starred: !item.starred })}
+        className={`size-6 ${HOVER} ${item.starred ? "flex" : "hidden group-hover:flex"}`}
+      >
+        <StarIcon size={16} weight={item.starred ? "fill" : "regular"} />
+      </button>
+      <Menu.Root>
+        <Menu.Trigger aria-label={`Options of ${item.name}`} className={`hidden size-6 group-hover:flex data-[popup-open]:flex ${HOVER}`}>
+          <DotsThreeIcon size={16} weight="bold" />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner side="bottom" align="end" sideOffset={4} className="z-40">
+            <Menu.Popup className="popover flex min-w-[190px] flex-col rounded-[16px] bg-elevated p-1.5 text-x14 leading-[20px] shadow-[var(--shadow-popover)] outline-none">
+              <Option label="Save in Downloads" onClick={() => download(item)} />
+              {chats.get(item.chatId) && (
+                <Option
+                  label="Show in its chat"
+                  onClick={() => goTo(item.chatId, chats.get(item.chatId)?.messages.find((m) => m.attachments?.some((a) => a.id === item.id))?.id)}
                 />
-                {bot.name} ·{" "}
-                {item.at.toLocaleString(undefined, {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
-              </span>
-            </div>
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+              )}
+              <Option
+                label="Delete"
+                danger
+                onClick={() => {
+                  void removeFromLibrary(item.id);
+                  toast(`${item.name} deleted`);
+                }}
+              />
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    </div>
   );
 }
 
@@ -239,11 +177,15 @@ function SortMenu({
   onOrder,
   grouped,
   onGrouped,
+  by,
+  onBy,
 }: {
   order: "desc" | "asc";
   onOrder: (o: "desc" | "asc") => void;
   grouped: boolean;
   onGrouped: (g: boolean) => void;
+  by: "date" | "name";
+  onBy: (b: "date" | "name") => void;
 }) {
   return (
     <Menu.Root>
@@ -256,9 +198,9 @@ function SortMenu({
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={4}>
           <Menu.Popup className="popover flex min-w-[180px] flex-col rounded-[16px] bg-elevated p-1.5 text-x14 leading-[20px] shadow-[var(--shadow-popover)] outline-none">
-            <Submenu label="Sort by" value="Date">
-              <Option checked label="Date" />
-              <Option label="Name" disabled />
+            <Submenu label="Sort by" value={by === "date" ? "Date" : "Name"}>
+              <Option checked={by === "date"} label="Date" onClick={() => onBy("date")} />
+              <Option checked={by === "name"} label="Name" onClick={() => onBy("name")} />
             </Submenu>
             <Submenu
               label="Order"
@@ -286,10 +228,6 @@ function SortMenu({
                 label="None"
                 onClick={() => onGrouped(false)}
               />
-            </Submenu>
-            <Submenu label="Filter">
-              <Option checked label="Everything" />
-              <Option label="Starred" disabled />
             </Submenu>
           </Menu.Popup>
         </Menu.Positioner>
@@ -333,32 +271,22 @@ function Submenu({
 function Option({
   label,
   checked,
-  disabled,
+  danger,
   onClick,
 }: {
   label: string;
   checked?: boolean;
-  disabled?: boolean;
+  danger?: boolean;
   onClick?: () => void;
 }) {
   return (
     <Menu.Item
-      disabled={disabled}
       onClick={onClick}
-      className="flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 text-ink outline-none data-[disabled]:text-ink-tertiary data-[highlighted]:bg-hover"
+      className={`flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 outline-none data-[highlighted]:bg-hover ${danger ? "text-danger" : "text-ink"}`}
     >
       <span className="flex-1">{label}</span>
       {checked && <CheckIcon size={14} weight="bold" />}
     </Menu.Item>
-  );
-}
-
-function KindIcon({ kind }: { kind: Kind }) {
-  const Icon = kind === "media" ? ImageIcon : FileTextIcon;
-  return (
-    <span className="flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-hover text-ink-tertiary shadow-[inset_0_0_0_0.5px_var(--c-border-3)]">
-      <Icon size={12} />
-    </span>
   );
 }
 
@@ -380,8 +308,8 @@ function SortGlyph() {
   );
 }
 
-function relativeAge(at: Date) {
-  const s = (now - at.getTime()) / 1000;
+function relativeAge(at: number) {
+  const s = (Date.now() - at) / 1000;
   if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m`;
   if (s < 86_400) return `${Math.round(s / 3600)}h`;
   if (s < 30 * 86_400) return `${Math.round(s / 86_400)}d`;

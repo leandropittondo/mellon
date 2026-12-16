@@ -8,7 +8,7 @@ import {
   GearSixIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import type { Bot } from "../lib/bots";
+import type { Attachment, Bot } from "../lib/bots";
 import { spring } from "../lib/motion";
 import { ui } from "../lib/app";
 import { BotAvatar } from "./BotAvatar";
@@ -22,9 +22,11 @@ const PANE_EASE = [0.2, 0, 0, 1] as const;
 
 export function DetailsPanel({
   bot,
+  onOpenFile,
   onClose,
 }: {
   bot: Bot;
+  onOpenFile: (a: Attachment) => void;
   onClose: () => void;
 }) {
   return (
@@ -65,7 +67,7 @@ export function DetailsPanel({
               <Activity />
             </Tabs.Panel>
             <Tabs.Panel value="library" className="w-full px-4 pt-5">
-              <Library bot={bot} />
+              <Library bot={bot} onOpen={onOpenFile} />
             </Tabs.Panel>
           </Tabs.Root>
         </div>

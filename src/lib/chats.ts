@@ -2,6 +2,7 @@ import { botStore } from "./app";
 import { type Attachment, type Chat, type Message, preview, type QueuedMessage } from "./bots";
 import { createCollection } from "./db";
 import { mapAttachments, pruneFiles, restoreFiles, withoutFileData } from "./images";
+import { library } from "./library";
 import { createStore } from "./store";
 import { isMainWindow } from "./tauri";
 
@@ -27,7 +28,7 @@ function settled(saved: Chat): Chat {
     held: !!c.queue?.length,
     messages: c.messages
       // A reply cut off by a quit is kept as far as it got.
-      .filter((m) => !(m.pending && !m.content && !m.questions?.length))
+      .filter((m) => !(m.pending && !m.content && !m.questions?.length && !m.attachments?.length))
       .map((m) =>
         m.pending
           ? { ...m, pending: false, status: undefined, turns: undefined, questions: m.questions?.map((q) => (q.answers ? q : { ...q, closed: true })) }
@@ -61,7 +62,7 @@ export async function loadChats() {
   }, console.warn);
   // Files of deleted messages go with them.
   let timer = 0;
-  const prune = () => pruneFiles(chats.all()).catch(() => {});
+  const prune = () => pruneFiles(chats.all(), (id) => !!library.get(id)).catch(() => {});
   prune();
   chats.store.subscribe(() => {
     clearTimeout(timer);

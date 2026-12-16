@@ -145,14 +145,14 @@ export async function run(chatId: string, message: QueuedMessage): Promise<Outco
     return { chats: rest };
   });
 
-  updateMessage(chatId, replyId, {
+  updateMessage(chatId, replyId, (m) => ({
     ...extra,
     pending: false,
     status: undefined,
     at: Date.now(),
-    content: written.trim() || (kind === "finished" ? "Done." : "Stopped."),
+    content: written.trim() || (m.attachments?.length ? "" : kind === "finished" ? "Done." : "Stopped."),
     failed: failed || (!written && kind !== "finished") || undefined,
-  });
+  }));
 
   // A reply that lands while you are elsewhere waits for you: unread dot and
   // an alert.

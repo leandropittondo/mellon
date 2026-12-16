@@ -1,9 +1,10 @@
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { Api } from "./api";
 import { botStore, updateBot } from "./app";
-import { chats, searchChats } from "./chats";
+import { chats, searchChats, updateMessage } from "./chats";
 import { runComputerTask, readTask } from "./computer";
 import { readAttachment } from "./files";
+import { addToLibrary, FILE_TYPES, library } from "./library";
 import { askInChat, readQuestion } from "./questions";
 import type { StatusText } from "./status";
 
@@ -51,6 +52,7 @@ const no = (result: string): Result => ({ ok: false, result });
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const string = (description: string) => ({ type: "string", description });
 const botOf = (id: string) => botStore.get().bots.find((b) => b.id === id);
+const quote = (s: string, max = 48) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 const day = (t: number) => new Date(t).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
 const LIST: Tool[] = [
@@ -124,13 +126,13 @@ const LIST: Tool[] = [
   {
     name: "read_file",
     description:
-      "Read a file the user attached in this chat, from any character on. Files come with the message already; use this for the rest of a long one or for one you no longer see.",
+      "Read a file the user attached in this chat, or one in the Library, from any character on. Files come with the message already; use this for the rest of a long one or for one you no longer see.",
     properties: { name: string("The file's name."), from: { type: "integer", description: "Character to start at, 0 by default." } },
     required: ["name"],
-    run: async (i, { chatId, onStep, say }) => {
+    run: async (i, { botId, chatId, onStep, say }) => {
       const wanted = str(i.name).toLowerCase();
       const here = (chats.get(chatId)?.messages ?? []).flatMap((m) => m.attachments ?? []);
-      const all = here.reverse();
+      const all = [...here.reverse(), ...library.all().filter((f) => f.botId === botId).reverse()];
       const file = all.find((a) => a.name.toLowerCase() === wanted) ?? all.find((a) => a.name.toLowerCase().includes(wanted));
       if (!file || !wanted) return no(`No file has that name. ${all.length ? `There are: ${[...new Set(all.map((a) => a.name))].slice(0, 40).join(", ")}` : "There are none."}`);
       onStep({ kind: "searching", text: say.readingFile(file.name) });
@@ -170,6 +172,22 @@ const LIST: Tool[] = [
         .join("\n\n");
       const cut = text.length > READ_LIMIT ? "[The beginning was left out.]\n\n" : "";
       return yes(`"${chat.title}", from ${day(chat.createdAt)}:\n\n${cut}${text.slice(-READ_LIMIT)}`);
+    },
+  },
+  {
+    name: "save_file",
+    description: `Give the user a file: a document, a table or a page. It shows under your reply and stays in their Library. Use it for something to keep, send or print, not for short answers. Write documents as .md, tables as .csv, pages or anything with a layout as one self-contained .html without outside resources. Same name again: a new version.`,
+    properties: { name: string(`File name with its extension: ${FILE_TYPES.join(", ")}.`), content: string("The whole file.") },
+    required: ["name", "content"],
+    run: async (i, { botId, chatId, messageId, onStep, say }) => {
+      const name = str(i.name).replace(/[/\\:]/g, "-").slice(0, 120);
+      const ext = name.split(".").pop()?.toLowerCase() ?? "";
+      if (!FILE_TYPES.includes(ext) || name.length <= ext.length + 1) return no(`End the name in one of: ${FILE_TYPES.join(", ")}.`);
+      if (typeof i.content !== "string" || !i.content) return no("The content is missing.");
+      onStep({ kind: "writing", text: say.making(quote(name)) });
+      const file = await addToLibrary(botId, chatId, name, i.content);
+      updateMessage(chatId, messageId, (m) => ({ attachments: [...(m.attachments ?? []).filter((a) => a.name !== name), file] }));
+      return yes("Saved. The user sees it under your reply; don't repeat its content.");
     },
   },
   {

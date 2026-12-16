@@ -1,5 +1,6 @@
 import { botStore, ui } from "../lib/app";
 import { chats } from "../lib/chats";
+import { library, removeFromLibrary } from "../lib/library";
 import { stop } from "../lib/runs";
 import { useStore } from "../lib/store";
 import { BotAvatar } from "./BotAvatar";
@@ -12,6 +13,7 @@ function removeAll(id: string) {
   const mine = chats.all().filter((c) => c.botId === id);
   mine.forEach((c) => stop(c.id));
   chats.remove(...mine.map((c) => c.id));
+  library.all().filter((x) => x.botId === id).forEach((x) => void removeFromLibrary(x.id));
 }
 
 // One confirmation for every way to delete a Bot: right-click in the crew,
@@ -30,7 +32,7 @@ export function DeleteBotDialog({ onDeleted }: { onDeleted: (id: string) => void
           <DialogHeader title={`Delete ${bot.name}?`} />
           <DialogBody>
             <p className="m-0 text-center text-x14 text-ink-secondary">
-              Its chats and memory go with it. This can't be undone.
+              Its chats, files and memory go with it. This can't be undone.
             </p>
           </DialogBody>
           <DialogFooter>

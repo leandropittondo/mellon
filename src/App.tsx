@@ -298,6 +298,7 @@ export default function App() {
               <DetailsPanel
                 key="details"
                 bot={bot}
+                onOpenFile={setViewing}
                 onClose={() => setDetailsOpen(false)}
               />
             )}

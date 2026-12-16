@@ -20,6 +20,7 @@ const EN = {
   asking: "Waiting for your answer…",
   readingFile: (name: string) => `Reading ${name}…`,
   searchingChats: "Looking through your chats…",
+  making: (name: string) => `Writing ${name}…`,
 };
 export type StatusText = typeof EN;
 /** A line in whichever language the chat is in. */
@@ -41,6 +42,7 @@ const PT: StatusText = {
   asking: "Aguardando sua resposta…",
   readingFile: (name) => `Lendo ${name}…`,
   searchingChats: "Procurando nas suas conversas…",
+  making: (name) => `Escrevendo ${name}…`,
 };
 
 const ES: StatusText = {
@@ -59,6 +61,7 @@ const ES: StatusText = {
   asking: "Esperando tu respuesta…",
   readingFile: (name) => `Leyendo ${name}…`,
   searchingChats: "Buscando en tus chats…",
+  making: (name) => `Escribiendo ${name}…`,
 };
 
 // Frequent words that tell the three apart. Words two of them share are left out.

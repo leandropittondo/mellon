@@ -1,7 +1,8 @@
 import type { Attachment, Chat } from "./bots";
 
 // What the chats carry besides words: images, files and voice memos from the
-// user. Each is kept once, by its id, in IndexedDB. Images are kept at the size the model sees.
+// user, and the files the Bots make. Each is kept once, by its id, in
+// IndexedDB. Images are kept at the size the model sees.
 
 const DB = "ownbot";
 const STORE = "images";
@@ -174,11 +175,12 @@ export async function restoreFiles(chats: Chat[]): Promise<Map<string, string | 
 
 let known = new Set<string>();
 
-/** Deletes the files that left the chats since the last call. Only those:
- * another window can have files this one doesn't know about. */
-export async function pruneFiles(chats: Chat[]) {
+/** Deletes the files that left the chats since the last call, except those in
+ * the Library. Only those: another window can have files this one doesn't
+ * know about. */
+export async function pruneFiles(chats: Chat[], inLibrary: (id: string) => boolean) {
   const now = new Set(attached(chats).map((a) => a.id));
-  const gone = [...known].filter((id) => !now.has(id));
+  const gone = [...known].filter((id) => !now.has(id) && !inLibrary(id));
   known = now;
   for (const id of gone) await deleteBlob(id);
 }

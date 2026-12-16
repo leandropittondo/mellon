@@ -3,6 +3,7 @@ mod bridge;
 mod claude;
 mod computer;
 mod db;
+mod desktop;
 mod keychain;
 mod picker;
 
@@ -54,6 +55,7 @@ pub fn run() {
             claude::claude_cancel,
             db::db_load,
             db::db_write,
+            desktop::save_download,
             #[cfg(unix)]
             bridge::claude_answer
         ])
