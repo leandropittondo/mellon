@@ -5,7 +5,7 @@ import { Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader } fro
 
 /** Asks the person to approve what the Bot is about to do in an app. */
 export function ComputerAsk() {
-  const ask = useStore(ui, (s) => s.ask);
+  const ask = useStore(ui, (s) => s.asks[0]);
   return (
     <Dialog open={!!ask} onOpenChange={(o) => !o && ask?.answer(false)} size="md">
       {ask && (

@@ -11,15 +11,43 @@ import { initMascotIdle } from "./lib/mascot";
 import { isPickerWindow } from "./lib/picker";
 import { Picker } from "./components/tools/Picker";
 import { ComputerHud, hudText } from "./components/tools/ComputerUse";
+import { Button } from "./components/ui/Button";
+import { loadChats } from "./lib/chats";
+import { finishBeforeClosing } from "./lib/runs";
+import { isTauri } from "./lib/tauri";
 
 initTheme();
-if (!isPickerWindow && !hudText) {
+const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
+const show = (what: React.ReactNode) => root.render(<React.StrictMode>{what}</React.StrictMode>);
+
+if (hudText) show(<ComputerHud />);
+else if (isPickerWindow) show(<Picker />);
+else void start();
+
+async function start() {
   initGlobalShortcut();
   initMascotIdle();
+  try {
+    await loadChats();
+  } catch (e) {
+    // Without the saved chats nothing may be written over them.
+    show(<LoadFailed error={e} />);
+    return;
+  }
+  show(<App />);
+  if (isTauri) finishBeforeClosing().catch(console.error);
 }
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    {hudText ? <ComputerHud /> : isPickerWindow ? <Picker /> : <App />}
-  </React.StrictMode>,
-);
+function LoadFailed({ error }: { error: unknown }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center" data-tauri-drag-region>
+      <p className="m-0 text-x17 font-medium">Ownbot couldn't open your chats</p>
+      <p className="selectable m-0 max-w-[420px] text-x14 text-ink-secondary">
+        They are still saved on this computer, and nothing was changed. {error instanceof Error ? error.message : String(error)}
+      </p>
+      <Button variant="primary" onClick={() => location.reload()}>
+        Try again
+      </Button>
+    </div>
+  );
+}

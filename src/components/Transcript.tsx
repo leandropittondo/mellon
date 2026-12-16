@@ -5,9 +5,10 @@ import { MessageRow, type MessageHandlers } from "./chat/MessageRow";
 
 export function Transcript({
   bot,
+  chatId,
   messages,
   ...handlers
-}: { bot: Bot; messages: Message[] } & MessageHandlers) {
+}: { bot: Bot; chatId?: string; messages: Message[] } & MessageHandlers) {
   const endRef = useRef<HTMLDivElement>(null);
   const last = messages[messages.length - 1];
 
@@ -17,11 +18,11 @@ export function Transcript({
   useEffect(() => {
     const end = endRef.current;
     const row = end?.previousElementSibling;
-    const landed = last?.role === "assistant" && shown.current === last.id;
+    const landed = last?.role === "assistant" && !last.pending && shown.current === last.id;
     shown.current = last?.id;
     if (landed && row && row.clientHeight > window.innerHeight - 250) row.scrollIntoView({ block: "start" });
     else end?.scrollIntoView({ block: "end" });
-  }, [messages.length, last?.content]);
+  }, [chatId, messages.length, last?.content]);
 
   // The home screen (Home.tsx) covers an empty conversation.
   if (messages.length === 0) return null;
@@ -42,7 +43,8 @@ export function Transcript({
           {...handlers}
         />
       ))}
-      <div ref={endRef} />
+      {/* Clear of the message field. */}
+      <div ref={endRef} className="scroll-mb-32" />
     </ScrollArea>
   );
 }

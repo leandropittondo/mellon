@@ -2,6 +2,7 @@
 mod bridge;
 mod claude;
 mod computer;
+mod db;
 mod keychain;
 mod picker;
 
@@ -29,6 +30,7 @@ pub fn run() {
     builder
         .manage(claude::Runs::default())
         .manage(computer::Control::default())
+        .manage(db::Db::default())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             picker::picker_access,
@@ -50,6 +52,8 @@ pub fn run() {
             claude::claude_status,
             claude::claude_run,
             claude::claude_cancel,
+            db::db_load,
+            db::db_write,
             #[cfg(unix)]
             bridge::claude_answer
         ])

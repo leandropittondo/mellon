@@ -21,6 +21,17 @@ export function createStore<T extends object>(
     }
   }
   const listeners = new Set<() => void>();
+  // Another window changed it: take its version, or the next save here undoes it.
+  if (persistKey)
+    window.addEventListener("storage", (e) => {
+      if (e.key !== persistKey || !e.newValue) return;
+      try {
+        state = { ...init, ...JSON.parse(e.newValue) };
+        listeners.forEach((l) => l());
+      } catch {
+        // ignore corrupt storage
+      }
+    });
   return {
     get: () => state,
     set(patch) {

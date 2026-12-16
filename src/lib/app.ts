@@ -57,8 +57,8 @@ export const ui = createStore({
   shortcutsOpen: false,
   teachOpen: false,
   quickAskOpen: false,
-  /** A question that waits for the person while the Bot uses an app. */
-  ask: null as import("./computer").Ask | null,
+  /** What Bots wait for the person to approve, one at a time. */
+  asks: [] as import("./computer").Ask[],
   /** Screen capture picked for Summon, waiting to be sent. */
   pickAttachment: null as import("./bots").Attachment | null,
 });

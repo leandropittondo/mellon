@@ -1,7 +1,7 @@
 import type { Attachment, Chat, Message } from "./bots";
 
-// Images the user sends. Each is kept once, at the size the model sees, in
-// IndexedDB: localStorage, where the chats are, is far too small for them.
+// What the chats carry besides words: images, files and voice memos from the
+// user. Each is kept once, by its id, in IndexedDB. Images are kept at the size the model sees.
 
 const DB = "ownbot";
 const STORE = "images";
@@ -14,8 +14,12 @@ export const MAX_IMAGES = 20;
 
 export const isImage = (a: Attachment) => a.type.startsWith("image/");
 
-const images = (messages: Message[]) =>
-  messages.flatMap((m) => m.attachments ?? []).filter(isImage);
+/** Every attachment of these chats. */
+const attached = (chats: Chat[]) =>
+  chats.flatMap((c) => c.messages).flatMap((m) => m.attachments ?? []);
+
+/** What is known to be saved. */
+const stored = new Set<string>();
 
 let db: Promise<IDBDatabase> | undefined;
 function open() {
@@ -38,6 +42,28 @@ async function run<T>(
     tx.oncomplete = () => resolve(req.result);
     tx.onerror = tx.onabort = () => reject(tx.error);
   });
+}
+
+/** A kept file, as it was saved. */
+export const savedBlob = (id: string) => run<Blob | undefined>("readonly", (s) => s.get(id));
+
+export async function saveBlob(id: string, blob: Blob) {
+  await run("readwrite", (s) => s.put(blob, id));
+  stored.add(id);
+}
+
+/** Keeps what was attached, so it is still there after a restart. */
+export async function keepAttachment(a: Attachment) {
+  if (isImage(a)) await loadImage(a);
+  else if (a.url && !stored.has(a.id)) await saveBlob(a.id, await (await fetch(a.url)).blob());
+}
+
+/** The file behind an attachment, or null when it is gone. */
+export async function attachmentBlob(a: Attachment): Promise<Blob | null> {
+  if (isImage(a)) return loadImage(a);
+  const saved = await savedBlob(a.id).catch(() => undefined);
+  if (saved) return saved;
+  return a.url ? fetch(a.url).then((r) => r.blob(), () => null) : null;
 }
 
 const toBlob = (c: HTMLCanvasElement, type: string) =>
@@ -68,7 +94,6 @@ async function shrink(url: string): Promise<Blob> {
 }
 
 const loading = new Map<string, Promise<Blob | null>>();
-const stored = new Set<string>();
 
 /** The image as the model gets it, saved the first time. Null when it can't be read. */
 export function loadImage(a: Attachment): Promise<Blob | null> {
@@ -101,9 +126,7 @@ export type ImageBlock = {
   source: { type: "base64"; media_type: "image/png" | "image/jpeg"; data: string };
 };
 
-async function block(a: Attachment): Promise<ImageBlock | null> {
-  const blob = await loadImage(a);
-  if (!blob) return null;
+async function imageBlock(blob: Blob): Promise<ImageBlock> {
   const url = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result as string);
@@ -125,57 +148,59 @@ async function block(a: Attachment): Promise<ImageBlock | null> {
 export async function imageBlocks(messages: Message[]): Promise<Map<string, ImageBlock>> {
   const out = new Map<string, ImageBlock>();
   await Promise.all(
-    images(messages)
+    messages
+      .flatMap((m) => m.attachments ?? [])
+      .filter(isImage)
       .slice(-MAX_IMAGES)
       .map(async (a) => {
-        const b = await block(a);
-        if (b) out.set(a.id, b);
+        const blob = await loadImage(a);
+        if (blob) out.set(a.id, await imageBlock(blob));
       }),
   );
   return out;
 }
 
-/** Chats as they are saved: without the image data kept here, and without
- * blob: addresses, which end with the app. */
-export function withoutImageData(chats: Chat[]): Chat[] {
-  const strip = (a: Attachment) =>
-    isImage(a) && a.url && (stored.has(a.id) || a.url.startsWith("blob:")) ? { ...a, url: undefined } : a;
-  return mapImages(chats, strip);
+/** Chats as they are saved: without the data kept here, and without blob:
+ * addresses, which end with the app. */
+export function withoutFileData(chat: Chat): Chat {
+  return mapAttachments(chat, (a) =>
+    a.url && (a.url.startsWith("blob:") || (isImage(a) && stored.has(a.id))) ? { ...a, url: undefined } : a,
+  );
 }
 
-function mapImages(chats: Chat[], fn: (a: Attachment) => Attachment): Chat[] {
-  return chats.map((c) => ({
-    ...c,
-    messages: c.messages.map((m) => (m.attachments?.length ? { ...m, attachments: m.attachments.map(fn) } : m)),
-  }));
+export function mapAttachments(c: Chat, fn: (a: Attachment) => Attachment): Chat {
+  return { ...c, messages: c.messages.map((m) => (m.attachments?.length ? { ...m, attachments: m.attachments.map(fn) } : m)) };
 }
 
-/** After a restart: gives saved images an address to show again. */
-export async function restoreImages(chats: Chat[]): Promise<(chats: Chat[]) => Chat[]> {
+/** After a restart: gives saved images and voice memos an address to show
+ * again. Returns the addresses by attachment. */
+export async function restoreFiles(chats: Chat[]): Promise<Map<string, string | undefined>> {
   const urls = new Map<string, string | undefined>();
   await Promise.all(
-    images(chats.flatMap((c) => c.messages)).map(async (a) => {
-      const blob = await loadImage(a);
-      if (blob) urls.set(a.id, URL.createObjectURL(blob));
-      // From an earlier run and never saved: the address leads nowhere.
-      else if (a.url?.startsWith("blob:")) urls.set(a.id, undefined);
-    }),
+    attached(chats)
+      .filter((a) => !a.url && (isImage(a) || a.memo))
+      .map(async (a) => {
+        const blob = await attachmentBlob(a);
+        if (blob) urls.set(a.id, URL.createObjectURL(blob));
+      }),
   );
-  return (now) => mapImages(now, (a) => (urls.has(a.id) ? { ...a, url: urls.get(a.id) } : a));
+  return urls;
 }
 
 let known = new Set<string>();
 
-/** Deletes the images that left the chats since the last call. Only those:
- * another window can have images this one doesn't know about. */
-export async function pruneImages(chats: Chat[]) {
-  const now = new Set(images(chats.flatMap((c) => c.messages)).map((a) => a.id));
+/** Deletes the files that left the chats since the last call. Only those:
+ * another window can have files this one doesn't know about. */
+export async function pruneFiles(chats: Chat[]) {
+  const now = new Set(attached(chats).map((a) => a.id));
   const gone = [...known].filter((id) => !now.has(id));
   known = now;
-  for (const id of gone) {
-    await loading.get(id);
-    await run("readwrite", (s) => s.delete(id));
-    loading.delete(id);
-    stored.delete(id);
-  }
+  for (const id of gone) await deleteBlob(id);
+}
+
+export async function deleteBlob(id: string) {
+  await loading.get(id);
+  await run("readwrite", (s) => s.delete(id));
+  loading.delete(id);
+  stored.delete(id);
 }

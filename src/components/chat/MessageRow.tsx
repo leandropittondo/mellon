@@ -132,9 +132,18 @@ export function MessageRow({
     </div>
   );
 
+  const files = !!m.attachments?.length && (
+        <div className={`mb-1.5 flex w-full max-w-[640px] flex-wrap gap-1.5 ${isUser ? "justify-end" : ""}`}>
+          {m.attachments.map((a) => (
+            <AttachmentCard key={a.id} a={a} onOpen={() => h.onOpenAttachment(a)} />
+          ))}
+        </div>
+  );
+
   return (
     <motion.div
       {...messageEnter}
+      id={`m-${m.id}`}
       className={`msg-row flex scroll-mt-16 flex-col ${isUser ? "items-end" : "items-start"}`}
     >
       {quoted && (
@@ -147,19 +156,7 @@ export function MessageRow({
           </span>
         </div>
       )}
-      {!!m.attachments?.length && (
-        <div
-          className={`mb-1.5 flex max-w-[560px] flex-wrap gap-1.5 ${isUser ? "justify-end" : ""}`}
-        >
-          {m.attachments.map((a) => (
-            <AttachmentCard
-              key={a.id}
-              a={a}
-              onOpen={() => h.onOpenAttachment(a)}
-            />
-          ))}
-        </div>
-      )}
+      {files}
       <div
         className={`flex max-w-full items-start gap-2 ${isUser ? "flex-row-reverse" : ""}`}
       >
@@ -187,15 +184,17 @@ export function MessageRow({
             </div>
           )
         ) : (
-          <div className="prose-chat min-w-0 max-w-[640px] py-[7px]">
+          <div className="min-w-0 max-w-[640px] py-[7px]">
             {m.content && (
-              <ReactMarkdown
-                // A single $ is a price, not math; formulas use $$.
-                remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
-                rehypePlugins={[rehypeKatex]}
-              >
-                {m.content}
-              </ReactMarkdown>
+              <div className="prose-chat">
+                <ReactMarkdown
+                  // A single $ is a price, not math; formulas use $$.
+                  remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
+                  rehypePlugins={[rehypeKatex]}
+                >
+                  {m.content}
+                </ReactMarkdown>
+              </div>
             )}
             {m.pending && (m.status ? <StatusLine text={m.status} /> : !m.content && <TypingDots />)}
           </div>
@@ -290,7 +289,7 @@ function EditBubble({
 // What the Bot is doing while it works. Each new step slides in over the last.
 function StatusLine({ text }: { text: string }) {
   return (
-    <div className="not-prose relative h-5 overflow-hidden text-x14" aria-live="polite">
+    <div className="relative h-5 overflow-hidden text-x14" aria-live="polite">
       <AnimatePresence initial={false} mode="popLayout">
         <motion.span
           key={text}

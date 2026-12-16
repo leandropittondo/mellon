@@ -31,7 +31,8 @@ type Element = { role: string; label: string; text: boolean; secure: boolean };
 /** `image` shows what a button without a name looks like. */
 export type Ask = { title: string; detail: string; allow: string; image?: string; answer: (ok: boolean) => void };
 
-/** Asks the person, in front of everything else. Stopping counts as a no. */
+/** Asks the person, in front of everything else. Stopping counts as a no.
+ * Questions of several Bots wait for each other. */
 async function ask(q: Omit<Ask, "answer">, signal: AbortSignal): Promise<boolean> {
   if (signal.aborted) return false;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -42,12 +43,13 @@ async function ask(q: Omit<Ask, "answer">, signal: AbortSignal): Promise<boolean
   return new Promise((resolve) => {
     const answer = (ok: boolean) => {
       signal.removeEventListener("abort", no);
-      ui.set({ ask: null });
+      ui.set((s) => ({ asks: s.asks.filter((a) => a !== mine) }));
       resolve(ok && !signal.aborted);
     };
+    const mine: Ask = { ...q, answer };
     const no = () => answer(false);
     signal.addEventListener("abort", no, { once: true });
-    ui.set({ ask: { ...q, answer } });
+    ui.set((s) => ({ asks: [...s.asks, mine] }));
   });
 }
 

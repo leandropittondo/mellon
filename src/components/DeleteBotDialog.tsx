@@ -1,9 +1,18 @@
 import { botStore, ui } from "../lib/app";
+import { chats } from "../lib/chats";
+import { stop } from "../lib/runs";
 import { useStore } from "../lib/store";
 import { BotAvatar } from "./BotAvatar";
 import { Button } from "./ui/Button";
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from "./ui/Dialog";
 import { toast } from "./ui/Toast";
+
+/** Everything that belongs to a Bot. The files of its chats go at the next start. */
+function removeAll(id: string) {
+  const mine = chats.all().filter((c) => c.botId === id);
+  mine.forEach((c) => stop(c.id));
+  chats.remove(...mine.map((c) => c.id));
+}
 
 // One confirmation for every way to delete a Bot: right-click in the crew,
 // the switcher menu, or the end of the Bot's settings.
@@ -21,7 +30,7 @@ export function DeleteBotDialog({ onDeleted }: { onDeleted: (id: string) => void
           <DialogHeader title={`Delete ${bot.name}?`} />
           <DialogBody>
             <p className="m-0 text-center text-x14 text-ink-secondary">
-              Its chats, memory and app access go with it. This can't be undone.
+              Its chats and memory go with it. This can't be undone.
             </p>
           </DialogBody>
           <DialogFooter>
@@ -34,6 +43,7 @@ export function DeleteBotDialog({ onDeleted }: { onDeleted: (id: string) => void
               variant="danger"
               className="flex-1"
               onClick={() => {
+                removeAll(bot.id);
                 botStore.set((s) => ({
                   bots: s.bots.filter((b) => b.id !== bot.id),
                   unread: s.unread.filter((x) => x !== bot.id),

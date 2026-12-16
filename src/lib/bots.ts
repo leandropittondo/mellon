@@ -99,6 +99,9 @@ export type Chat = {
   archived?: boolean;
 };
 
+/** What the person sends, before it is in the chat. */
+export type NewMessage = { id: string; content: string; attachments?: Attachment[]; replyTo?: string };
+
 export type Message = {
   id: string;
   role: "user" | "assistant";

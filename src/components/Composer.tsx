@@ -66,6 +66,8 @@ type Props = {
   /** Rest mid-window on the home screen. */
   home?: boolean;
   busy: boolean;
+  /** Another window is replying in this chat. */
+  elsewhere?: boolean;
   onSend: (text: string, attachments: Attachment[]) => void;
   onStop: () => void;
   replyTo?: Message | null;
@@ -92,6 +94,7 @@ export function Composer({
   onStop,
   replyTo,
   onCancelReply,
+  elsewhere = false,
 }: Props) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [dictating, setDictating] = useState(false);
@@ -135,8 +138,8 @@ export function Composer({
   const [snapHeight, setSnapHeight] = useState(false);
   const measureRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Editor | null>(null);
-  const stateRef = useRef({ busy, onSend, onStop, replyTo, onCancelReply, expanded });
-  stateRef.current = { busy, onSend, onStop, replyTo, onCancelReply, expanded };
+  const stateRef = useRef({ busy, elsewhere, onSend, onStop, replyTo, onCancelReply, expanded });
+  stateRef.current = { busy, elsewhere, onSend, onStop, replyTo, onCancelReply, expanded };
 
   const editor = useEditor(
     {
@@ -232,13 +235,17 @@ export function Composer({
   }
 
   function submit() {
-    const { busy, onSend } = stateRef.current;
+    const { busy, elsewhere, onSend } = stateRef.current;
     // Key handlers keep the submit from the editor's first render, so read the
     // live editor from a ref instead of the closure.
     const editor = editorRef.current;
     const text = editor?.getText({ blockSeparator: "\n" }).trim() ?? "";
     const atts = attRef.current;
     if ((!text && !atts.length) || busy) return;
+    if (elsewhere) {
+      toast(`${bot.name} is replying in its own window`);
+      return;
+    }
     onSend(text, atts);
     setAttachments([]);
     editor?.commands.clearContent(true);

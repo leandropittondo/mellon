@@ -23,7 +23,3 @@ export async function openBotWindow(botId: string, title: string) {
   }
   window.open(url, "_blank", "width=820,height=700");
 }
-
-export function initialBotFromUrl() {
-  return new URLSearchParams(location.search).get("bot");
-}
