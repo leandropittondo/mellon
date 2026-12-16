@@ -1,10 +1,12 @@
-import { type Attachment, type Chat, type Message } from "./bots";
+import { botStore } from "./app";
+import { type Attachment, type Chat, type Message, preview } from "./bots";
 import { createCollection } from "./db";
 import { mapAttachments, pruneFiles, restoreFiles, withoutFileData } from "./images";
 import { createStore } from "./store";
 import { isMainWindow } from "./tauri";
 
-// Every conversation, the replies in progress in this window.
+// Every conversation, the replies in progress in this window, and the search
+// over them.
 
 /** Chats with a reply in progress in this window. */
 export const running = createStore({ chats: {} as Record<string, { botId: string; stop: () => void }> });
@@ -83,3 +85,36 @@ export const rewrite = (chatId: string, fn: (messages: Message[]) => Message[]) 
 
 /** When something last happened in a chat. */
 export const lastAt = (c: Chat) => c.messages[c.messages.length - 1]?.at ?? c.createdAt;
+
+export type Found = { chat: Chat; message?: Message; snippet: string; at: number };
+
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Messages with every word of the query, newest first. Accents and case don't
+ * matter. One result per chat, unless `all`. */
+export function searchChats(query: string, { botId, all = false, limit = 50 }: { botId?: string; all?: boolean; limit?: number } = {}): Found[] {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const has = (text: string) => {
+    const p = plain(text);
+    return words.every((w) => p.includes(w));
+  };
+  const bots = new Set(botStore.get().bots.map((b) => b.id));
+  const out: Found[] = [];
+  for (const chat of chats.all()) {
+    if ((botId && chat.botId !== botId) || !bots.has(chat.botId)) continue;
+    const hits = chat.messages.filter((m) => !m.pending && (has(m.content) || m.attachments?.some((a) => has(a.name)))).reverse();
+    for (const m of all ? hits : hits.slice(0, 1)) out.push({ chat, message: m, snippet: around(m.content, words), at: m.at ?? chat.createdAt });
+    if (!hits.length && has(chat.title)) out.push({ chat, snippet: preview(chat.messages[chat.messages.length - 1]?.content ?? "", 120), at: lastAt(chat) });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, limit);
+}
+
+/** The part of a text where the words are. */
+function around(text: string, words: string[], size = 140) {
+  const clean = preview(text, 100_000);
+  const p = plain(clean);
+  const at = Math.min(...words.map((w) => p.indexOf(w)).filter((i) => i >= 0), p.length);
+  const from = Math.max(0, at - 40);
+  return `${from ? "…" : ""}${clean.slice(from, from + size)}`;
+}

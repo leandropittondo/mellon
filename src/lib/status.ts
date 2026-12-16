@@ -17,6 +17,7 @@ const EN = {
   waiting: "Waiting for your OK…",
   using: (app: string) => `Using ${app}…`,
   looking: (app: string) => `Looking at ${app}…`,
+  searchingChats: "Looking through your chats…",
 };
 export type StatusText = typeof EN;
 /** A line in whichever language the chat is in. */
@@ -35,6 +36,7 @@ const PT: StatusText = {
   waiting: "Aguardando seu OK…",
   using: (app) => `Usando ${app}…`,
   looking: (app) => `Olhando ${app}…`,
+  searchingChats: "Procurando nas suas conversas…",
 };
 
 const ES: StatusText = {
@@ -50,6 +52,7 @@ const ES: StatusText = {
   waiting: "Esperando tu OK…",
   using: (app) => `Usando ${app}…`,
   looking: (app) => `Mirando ${app}…`,
+  searchingChats: "Buscando en tus chats…",
 };
 
 // Frequent words that tell the three apart. Words two of them share are left out.

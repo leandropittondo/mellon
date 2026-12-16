@@ -1,6 +1,7 @@
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { Api } from "./api";
 import { botStore, updateBot } from "./app";
+import { chats, searchChats } from "./chats";
 import { runComputerTask, readTask } from "./computer";
 import type { StatusText } from "./status";
 
@@ -10,6 +11,7 @@ import type { StatusText } from "./status";
 
 const MEMORY_LIMIT = 40;
 const MEMORY_TEXT_LIMIT = 300;
+const READ_LIMIT = 40_000;
 
 /** What the Bot is doing right now, in the words the chat shows. */
 export type Step = {
@@ -47,6 +49,7 @@ const no = (result: string): Result => ({ ok: false, result });
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const string = (description: string) => ({ type: "string", description });
 const botOf = (id: string) => botStore.get().bots.find((b) => b.id === id);
+const day = (t: number) => new Date(t).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
 const LIST: Tool[] = [
   {
@@ -77,6 +80,36 @@ const LIST: Tool[] = [
       if (left.length === memory.length) return no("No saved fact matches that text.");
       updateBot(botId, { memory: left });
       return yes("Forgotten.");
+    },
+  },
+  {
+    name: "search_chats",
+    description:
+      "Find messages in the other chats the user had with you, by words. Use it when they refer to something said before that is not in this chat. Returns short parts with a chat id.",
+    properties: { query: string("A few words that were likely used. All of them have to match.") },
+    required: ["query"],
+    run: (i, { botId, chatId, onStep, say }) => {
+      onStep({ kind: "searching", text: say.searchingChats });
+      const found = searchChats(str(i.query), { botId, all: true, limit: 20 }).filter((f) => f.chat.id !== chatId);
+      if (!found.length) return yes("Nothing found. Fewer or other words may help.");
+      return yes(found.map((f) => `[${f.chat.id}] "${f.chat.title}", ${day(f.at)}, ${f.message?.role === "assistant" ? "you" : "user"}: ${f.snippet}`).join("\n"));
+    },
+  },
+  {
+    name: "read_chat",
+    description: "Read one of your other chats with the user, found with search_chats.",
+    properties: { chat: string("The chat id.") },
+    required: ["chat"],
+    run: (i, { botId, onStep, say }) => {
+      onStep({ kind: "searching", text: say.searchingChats });
+      const chat = chats.get(str(i.chat));
+      if (!chat || chat.botId !== botId) return no("There is no chat with that id.");
+      const text = chat.messages
+        .filter((m) => !m.pending && !m.failed)
+        .map((m) => `${m.role === "user" ? "User" : "You"}: ${m.content}`)
+        .join("\n\n");
+      const cut = text.length > READ_LIMIT ? "[The beginning was left out.]\n\n" : "";
+      return yes(`"${chat.title}", from ${day(chat.createdAt)}:\n\n${cut}${text.slice(-READ_LIMIT)}`);
     },
   },
   {

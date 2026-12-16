@@ -38,8 +38,9 @@ export function MessageRow({
   m,
   bot,
   quoted,
+  found,
   ...h
-}: { m: Message; bot: Bot; quoted?: Message } & MessageHandlers) {
+}: { m: Message; bot: Bot; quoted?: Message; found?: boolean } & MessageHandlers) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -144,7 +145,7 @@ export function MessageRow({
     <motion.div
       {...messageEnter}
       id={`m-${m.id}`}
-      className={`msg-row flex scroll-mt-16 flex-col ${isUser ? "items-end" : "items-start"}`}
+      className={`msg-row flex rounded-[14px] transition-colors duration-500 ${found ? "bg-accent-soft shadow-[0_0_0_8px_var(--color-accent-soft)]" : ""} scroll-mt-16 flex-col ${isUser ? "items-end" : "items-start"}`}
     >
       {quoted && (
         <div

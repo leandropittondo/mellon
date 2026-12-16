@@ -48,6 +48,15 @@ export function openChat(botId: string, chatId: string | undefined) {
   if (chats.get(chatId)?.archived) chats.update(chatId, { archived: false });
 }
 
+/** Shows a chat, whichever Bot it belongs to, and the message when given. */
+export function goTo(chatId: string, messageId?: string) {
+  const chat = chats.get(chatId);
+  if (!chat) return;
+  selectBot(chat.botId);
+  openChat(chat.botId, chatId);
+  if (messageId) setTimeout(() => window.dispatchEvent(new CustomEvent("ownbot:show-message", { detail: messageId })), 60);
+}
+
 /** Closing the tab on screen moves to its neighbour, or to a new chat. */
 export function closeTab(botId: string, chatId: string) {
   const { tabs, open } = view.get();

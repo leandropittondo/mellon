@@ -17,7 +17,7 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   addFolder,
   botStore,
@@ -28,9 +28,12 @@ import {
   type Folder,
 } from "../lib/app";
 import { preview, type Bot } from "../lib/bots";
+import { chats, searchChats } from "../lib/chats";
+import { useCollection } from "../lib/db";
 import { useMascotState, type MascotState } from "../lib/mascot";
 import { spring } from "../lib/motion";
 import { useStore } from "../lib/store";
+import { goTo } from "../lib/view";
 import { BotAvatar } from "./BotAvatar";
 
 export const RAIL_WIDTH = 272;
@@ -96,6 +99,8 @@ export function BotRail({
         b.name.toLowerCase().includes(q) ||
         (b.category ?? "").toLowerCase().includes(q)),
   );
+  const all = useCollection(chats);
+  const found = useMemo(() => (q.length > 1 ? searchChats(q, { limit: 30 }) : []), [q, all]);
   const inSection = new Set(sections.flatMap((s) => s.botIds));
   // While searching or showing unread only, empty folders step aside.
   const filtering = !!q || tab === "unread";
@@ -170,8 +175,8 @@ export function BotRail({
                 query &&
                 (e.stopPropagation(), setQuery(""))
               }
-              placeholder="Search bots"
-              aria-label="Search bots"
+              placeholder="Search bots and chats"
+              aria-label="Search bots and chats"
               className="min-w-0 flex-1 bg-transparent text-x14 text-ink outline-none placeholder:text-ink-quaternary"
             />
             {query && (
@@ -261,9 +266,29 @@ export function BotRail({
               </div>
             );
           })}
-          {groups.length === 0 && (
+          {found.length > 0 && (
+            <div className="flex flex-col gap-0.5">
+              <div className="mt-1 flex h-7 items-center px-2 text-[12px] font-medium text-ink-tertiary">Chats</div>
+              {found.map((f) => (
+                <button
+                  key={f.chat.id}
+                  onClick={() => goTo(f.chat.id, f.message?.id)}
+                  className="flex w-full flex-col gap-px rounded-[12px] px-2 py-1.5 text-left outline-none transition-colors duration-[var(--duration-fast)] hover:bg-hover focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)]"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <span className="min-w-0 truncate text-x14 text-ink">{f.chat.title}</span>
+                    <span className="ml-auto shrink-0 pl-1 text-[12px] text-ink-tertiary">{when(f.at)}</span>
+                  </span>
+                  <span className="line-clamp-2 text-x13 text-ink-tertiary">
+                    {bots.find((b) => b.id === f.chat.botId)?.name}: {f.snippet || "File"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {groups.length === 0 && found.length === 0 && (
             <p className="px-3 py-8 text-center text-x13 text-ink-tertiary">
-              {q ? `No bots match “${query.trim()}”` : "You're all caught up"}
+              {q ? `Nothing matches “${query.trim()}”` : "You're all caught up"}
             </p>
           )}
         </div>

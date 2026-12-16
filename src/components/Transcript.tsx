@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Bot, Message } from "../lib/bots";
 import { ScrollArea } from "./ScrollArea";
 import { MessageRow, type MessageHandlers } from "./chat/MessageRow";
@@ -24,6 +24,19 @@ export function Transcript({
     else end?.scrollIntoView({ block: "end" });
   }, [chatId, messages.length, last?.content]);
 
+  // A message found by the search comes into view and stands out for a moment.
+  const [found, setFound] = useState<string>();
+  useEffect(() => {
+    const show = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      document.getElementById(`m-${id}`)?.scrollIntoView({ block: "center" });
+      setFound(id);
+      setTimeout(() => setFound((f) => (f === id ? undefined : f)), 1600);
+    };
+    window.addEventListener("ownbot:show-message", show);
+    return () => window.removeEventListener("ownbot:show-message", show);
+  }, []);
+
   // The home screen (Home.tsx) covers an empty conversation.
   if (messages.length === 0) return null;
 
@@ -36,6 +49,7 @@ export function Transcript({
         <MessageRow
           key={m.id}
           m={m}
+          found={m.id === found}
           bot={bot}
           quoted={
             m.replyTo ? messages.find((x) => x.id === m.replyTo) : undefined
