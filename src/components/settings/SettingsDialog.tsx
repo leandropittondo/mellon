@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
+  ChartBarIcon,
   GearSixIcon,
   RobotIcon,
   ShieldCheckIcon,
@@ -15,15 +16,18 @@ import {
   GeneralPane,
   PermissionsPane,
 } from "./panes";
+import { UsagePane } from "./UsagePane";
 
 const NAV: { id: SettingsSection; label: string; icon: ReactNode }[] = [
   { id: "general", label: "General", icon: <GearSixIcon /> },
+  { id: "usage", label: "Usage", icon: <ChartBarIcon /> },
   { id: "bot", label: "Bot", icon: <RobotIcon /> },
   { id: "permissions", label: "Permissions", icon: <ShieldCheckIcon /> },
 ];
 
 const PANES: Record<SettingsSection, () => ReactNode> = {
   general: GeneralPane,
+  usage: UsagePane,
   bot: BotPane,
   permissions: PermissionsPane,
 };

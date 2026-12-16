@@ -5,6 +5,7 @@ import type {
   BetaMessageParam,
   BetaMessageStreamParams,
   BetaToolResultBlockParam,
+  BetaUsage,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { getApiKey } from "./apiKey";
 import { prefs } from "./app";
@@ -27,6 +28,8 @@ export type Api = {
   params: Partial<BetaMessageStreamParams>;
   /** A reply as it goes into the history. */
   toHistory: (content: BetaContentBlock[]) => BetaMessageParam[];
+  /** Counts what a request used. */
+  used?: (usage: BetaUsage, model: string) => void;
 };
 
 const OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1214";

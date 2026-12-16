@@ -55,6 +55,7 @@ export async function judge(api: Api | null, system: string, content: ClaudeCont
     },
     { signal },
   );
+  api.used?.(r.usage, api.riskModel);
   return r.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
 }
 

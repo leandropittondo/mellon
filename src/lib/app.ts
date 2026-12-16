@@ -2,7 +2,7 @@ import { bots as seedBots, type Bot } from "./bots";
 import { createStore } from "./store";
 
 export type SettingsSection =
-  "general" | "bot" | "permissions";
+  "general" | "usage" | "bot" | "permissions";
 
 export type Rule = { id: string; text: string };
 

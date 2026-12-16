@@ -137,6 +137,7 @@ export function narrator(api: Api, userMessage: string, signal: AbortSignal, sho
         },
         { signal: AbortSignal.any([signal, ctrl.signal]), timeout: TIMEOUT, maxRetries: 0 },
       );
+      api.used?.(message.usage, api.model);
       const line = message.content
         .map((b) => (b.type === "text" ? b.text : ""))
         .join("")

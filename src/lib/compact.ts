@@ -52,6 +52,7 @@ export async function compact(api: Api, chatId: string, size: number, signal: Ab
       },
       { signal },
     );
+    api.used?.(r.usage, api.model);
     const text = r.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
     if (text && r.stop_reason === "end_turn") chats.update(chatId, { summary: { upTo: usable[cut - 1].id, text } });
   } catch (e) {

@@ -338,6 +338,7 @@ async function loop(
         { signal },
       )
       .finalMessage();
+    api.used?.(message.usage, api.model);
     last = message.content.map((b: BetaContentBlock) => (b.type === "text" ? b.text : "")).join("").trim() || last;
     if (message.stop_reason === "refusal") return `The model declined to go on with this. ${last}`.trim();
     const calls = message.content.filter((b): b is BetaToolUseBlock => b.type === "tool_use");

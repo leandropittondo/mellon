@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { DotsThreeIcon, GearSixIcon, KeyboardIcon, SquaresFourIcon } from "@phosphor-icons/react";
+import { ChartBarIcon, DotsThreeIcon, GearSixIcon, KeyboardIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import { openSettings, ui } from "../lib/app";
 
 const ROW =
@@ -19,6 +19,7 @@ export function AccountMenu() {
         <Menu.Positioner side="bottom" align="end" sideOffset={6} className="z-40">
           <Menu.Popup className="popover flex w-[226px] flex-col gap-0.5 rounded-[16px] bg-elevated p-[5px] text-x14 leading-[20px] shadow-[var(--shadow-popover)] outline-none">
             <Row icon={<SquaresFourIcon />} label="Connect apps" onClick={() => ui.set({ connectAppsOpen: true, connectForBot: null })} />
+            <Row icon={<ChartBarIcon />} label="Usage" onClick={() => openSettings("usage")} />
             <Row icon={<KeyboardIcon />} label="Keyboard shortcuts" trailing="⌘/" onClick={() => ui.set({ shortcutsOpen: true })} />
             <Menu.Separator className="mx-2 my-1 h-px bg-border-3" />
             <Row icon={<GearSixIcon />} label="Settings" trailing="⌘," onClick={() => openSettings()} />

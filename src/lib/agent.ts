@@ -16,6 +16,7 @@ import { isImage } from "./images";
 import { skillsOf } from "./skills";
 import { narrator, type StatusText, statusText } from "./status";
 import { CLAUDE_CODE_TOOLS, runTool, type Step, TOOLS, type ToolContext } from "./tools";
+import { recordUsage } from "./usage";
 import type { Bot, Message } from "./bots";
 
 export type { Step };
@@ -196,7 +197,7 @@ async function replyWithApiKey(args: ReplyArgs): Promise<ReplyResult> {
   const { botId, chatId, messageId, signal, stop, onText, onStep } = args;
   const bot = botStore.get().bots.find((b) => b.id === botId);
   if (!bot) throw new Error("Bot not found");
-  const api = await openApi();
+  const api = { ...(await openApi()), used: (u: Parameters<typeof recordUsage>[2], model: string) => recordUsage(botId, model, u) };
   const say = sayFor(soFar(args).messages);
   onStep({ kind: "thinking", text: say.thinking });
 
@@ -241,6 +242,8 @@ async function replyWithApiKey(args: ReplyArgs): Promise<ReplyResult> {
       { signal },
     );
     let wrote = false;
+    // What OpenRouter charged; the SDK leaves it out of the final message.
+    let cost: number | undefined;
     stream.on("text", (delta) => {
       if (!wrote) onStep({ kind: "writing", text: say.writing });
       wrote = true;
@@ -252,6 +255,7 @@ async function replyWithApiKey(args: ReplyArgs): Promise<ReplyResult> {
       if (step) onStep(step);
     });
     stream.on("streamEvent", (event) => {
+      if (event.type === "message_delta") cost = (event.usage as { cost?: number }).cost ?? cost;
       if (event.type !== "content_block_start") return;
       if (event.content_block.type !== "thinking") narrate.stop();
       // Show the search as soon as it starts, not when its query is complete.
@@ -271,6 +275,7 @@ async function replyWithApiKey(args: ReplyArgs): Promise<ReplyResult> {
         throw err;
       continue;
     }
+    api.used({ ...message.usage, cost }, api.model);
 
     // A refusal can cut a tool call off mid-input: never run that turn's tools.
     if (message.stop_reason === "refusal")
@@ -401,6 +406,7 @@ async function replyWithClaudeCode(args: ReplyArgs): Promise<ReplyResult> {
     } else if (e.type === "user" && wrote) {
       onStep({ kind: "thinking", text: say.thinking });
     } else if (e.type === "result") {
+      if (e.usage) recordUsage(botId, "claude-code", { ...e.usage, cost: 0 });
       if (e.is_error || e.subtype !== "success") failure = e.result || e.subtype || "Claude Code stopped.";
     }
   };
