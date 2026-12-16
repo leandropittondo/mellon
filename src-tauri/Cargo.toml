@@ -25,6 +25,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.23"
 keyring = { version = "3", features = ["apple-native", "windows-native"] }
+tauri-plugin-http = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 rusqlite = { version = "0.37", features = ["bundled"] }

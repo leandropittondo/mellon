@@ -4,6 +4,7 @@ import { botStore, updateBot } from "./app";
 import { chartPage, readChart } from "./chart";
 import { chats, searchChats, updateMessage } from "./chats";
 import { runComputerTask, readTask } from "./computer";
+import { appName, callApp, describeApp } from "./connections";
 import { notify } from "./desktop";
 import { readAttachment } from "./files";
 import { addToLibrary, FILE_TYPES, library } from "./library";
@@ -15,7 +16,7 @@ import { isOnScreen } from "./view";
 
 // What a Bot can do besides talking. The list is the same for every Bot and
 // every reply: the model's saved reasoning is valid only with the same tools,
-// and a steady list costs less to send. What changes (its skills) is in the
+// and a steady list costs less to send. What changes (apps, skills) is in the
 // Bot's note.
 
 const MEMORY_LIMIT = 40;
@@ -223,6 +224,34 @@ const LIST: Tool[] = [
     },
   },
   {
+    name: "app_actions",
+    description: "See what you can do in one of the user's connected apps, which your note lists, and the input each action takes. Do this before use_app.",
+    properties: {
+      app: string("The app, as your note names it."),
+      actions: { type: "array", items: { type: "string" }, description: "Only these actions, with their full input. Leave out to see all of them." },
+    },
+    required: ["app"],
+    run: (i, { botId, onStep, say }) => {
+      onStep({ kind: "acting", text: say.using(appName(botId, i.app)) });
+      return describeApp(botId, i.app, i.actions);
+    },
+  },
+  {
+    name: "use_app",
+    description: "Do one action in a connected app. The user is asked first about anything that changes something. Look the action up with app_actions first.",
+    properties: {
+      app: string("The app, as your note names it."),
+      action: string("The action's exact name."),
+      input: { type: "object", description: "The action's input." },
+    },
+    required: ["app", "action"],
+    run: (i, { botId, api, signal, onStep, say }) => {
+      const using = () => onStep({ kind: "acting", text: say.using(appName(botId, i.app)) });
+      using();
+      return callApp(botId, i, { api, signal, waiting: (on) => (on ? onStep({ kind: "asking", text: say.waiting }) : using()) });
+    },
+  },
+  {
     name: "use_skill",
     description: "Read the steps of one of your skills, which your note lists. Do it before a task that a skill covers, then follow them.",
     properties: { name: string("The skill's name.") },
@@ -300,7 +329,7 @@ const LIST: Tool[] = [
   {
     name: "use_computer",
     description:
-      "See or control one app on the user's Mac, such as Notes, Mail or a browser, to do a task for them. Use it when they ask you to look at something on their screen or to do something in an app. The user approves each task. You get back a short report, not the screen. One app per call.",
+      "See or control one app on the user's Mac, such as Notes, Mail or a browser, to do a task for them. Use it when they ask you to look at something on their screen or to do something in an app that is not connected. The user approves each task. You get back a short report, not the screen. One app per call.",
     properties: {
       app: string('The app\'s name as in the Applications folder, or "frontmost" for the one the user has in front, behind Ownbot.'),
       task: string("The whole task in the user's language, with every detail it needs: whoever does it can't see this chat."),

@@ -11,6 +11,8 @@ fn entry(provider: &str) -> Result<Entry, String> {
     let account = match provider {
         "openrouter" => "openrouter-api-key",
         "anthropic" => "anthropic-api-key",
+        // What an app connected to Ownbot gave to sign in with.
+        app if app.starts_with("app-") => app,
         _ => return Err("Unknown provider".into()),
     };
     Entry::new(SERVICE, account).map_err(|e| e.to_string())

@@ -3,7 +3,7 @@ import { call, isTauri } from "./tauri";
 
 // API keys are kept in the system keychain by the Tauri side. The
 // browser preview (no Tauri) keeps them in localStorage so the UI can be tried.
-export type KeyProvider = "openrouter" | "anthropic";
+export type KeyProvider = "openrouter" | "anthropic" | `app-${string}`;
 const devKey = (p: KeyProvider) => (p === "anthropic" ? "ownbot:dev-api-key" : `ownbot:dev-api-key:${p}`);
 
 const hintOf = (key: string) => `…${key.slice(-4)}`;

@@ -1,8 +1,7 @@
-import type { App } from "../../lib/apps";
 import { textOn } from "../../lib/bots";
 
 // Monogram tile with a 26% squircle radius and inner hairline.
-export function AppTile({ app, size = 36 }: { app: App; size?: number }) {
+export function AppTile({ app, size = 36 }: { app: { name: string; color: string }; size?: number }) {
   const letters = app.name
     .split(/\s+/)
     .map((w) => w[0])

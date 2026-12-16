@@ -7,11 +7,9 @@ export type Bot = {
   shape?: number;
   description?: string;
   category?: string;
-  /** App ids from APPS this Bot may use. */
-  connectors?: string[];
-  /** Accounts (see AppAccount) this Bot may use, across its apps. */
+  /** Connections (see connections.ts) this Bot may use when not all. */
   accountIds?: string[];
-  /** Use every connected app and account, now and later. */
+  /** False when only `accountIds`; otherwise every connected app, now and later. */
   allApps?: boolean;
   /** Facts the Bot keeps about you and its work, added by you or by the Bot. */
   memory?: string[];
@@ -84,10 +82,6 @@ export function textOn(color: string) {
   if (color === "var(--c-ink)") return "var(--c-on-ink)";
   return color === "#e8c000" ? "#1c1c1c" : "#ffffff";
 }
-
-/** One authorized sign-in to an app. An app can have several, e.g. a work and
- * a personal Notion. */
-export type AppAccount = { id: string; appId: string; name: string };
 
 export type Chat = {
   id: string;

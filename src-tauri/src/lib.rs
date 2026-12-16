@@ -6,6 +6,7 @@ mod db;
 mod desktop;
 mod keychain;
 mod notify;
+mod oauth;
 mod picker;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -38,6 +39,7 @@ pub fn run() {
         .manage(computer::Control::default())
         .manage(db::Db::default())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
@@ -67,6 +69,8 @@ pub fn run() {
             desktop::desktop_sync,
             desktop::save_download,
             notify::notify,
+            oauth::oauth_wait,
+            oauth::oauth_cancel,
             #[cfg(unix)]
             bridge::claude_answer
         ])

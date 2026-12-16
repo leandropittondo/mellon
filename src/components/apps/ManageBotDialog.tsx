@@ -11,8 +11,9 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
-import { addAccount, botStore, ui, updateBot } from "../../lib/app";
+import { botStore, ui, updateBot } from "../../lib/app";
 import { appById } from "../../lib/apps";
+import { connections } from "../../lib/connections";
 import { useCollection } from "../../lib/db";
 import { skills } from "../../lib/skills";
 import { useStore } from "../../lib/store";
@@ -150,104 +151,46 @@ export function ManageBotDialog() {
   );
 }
 
-// Which apps, and which of their accounts, the Bot may use. One switch gives
-// it everything you have connected.
+// Which of the connected apps the Bot may use. One switch gives it all of them.
 function BotApps({ bot }: { bot: Bot }) {
-  const accounts = useStore(botStore, (s) => s.accounts);
-  const connected = useStore(botStore, (s) => s.connected);
+  const all = useCollection(connections);
+  const every = bot.allApps !== false;
   const mine = bot.accountIds ?? [];
   const toggle = (id: string) =>
-    updateBot(bot.id, {
-      accountIds: mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id],
-    });
+    updateBot(bot.id, { accountIds: mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id] });
   return (
     <Section title="Apps">
       <Card>
         <label className="flex h-[52px] cursor-default items-center gap-3 px-4">
           <span className="flex-1 text-x15 text-ink">All connected apps</span>
           <span className="text-x13 text-ink-tertiary">
-            {connected.length} {connected.length === 1 ? "app" : "apps"}
+            {all.length ? `${all.length} ${all.length === 1 ? "app" : "apps"}` : "None yet"}
           </span>
-          <Toggle on={!!bot.allApps} onChange={(v) => updateBot(bot.id, { allApps: v })} label="Use all connected apps" />
+          <Toggle on={every} onChange={(v) => updateBot(bot.id, { allApps: v })} label="Use all connected apps" />
         </label>
-        <AnimatePresence initial={false}>
-          {!bot.allApps && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
-              className="overflow-hidden"
-            >
-              {(bot.connectors ?? []).map((cid) => {
-                const app = appById(cid);
-                if (!app) return null;
-                const appAccounts = accounts.filter((a) => a.appId === cid);
-                return (
-                  <div key={cid} className="group border-t-[0.5px] border-border-3 px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <AppTile app={app} size={28} />
-                      <span className="flex-1 truncate text-x15 text-ink">{app.name}</span>
-                      <button
-                        aria-label={`Remove ${app.name}`}
-                        onClick={() =>
-                          updateBot(bot.id, {
-                            connectors: bot.connectors!.filter((x) => x !== cid),
-                            accountIds: mine.filter((x) => !appAccounts.some((a) => a.id === x)),
-                          })
-                        }
-                        className="flex size-7 items-center justify-center rounded-full text-ink-tertiary opacity-0 transition-[opacity,background-color] duration-[120ms] group-hover:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100"
-                      >
-                        <XIcon size={14} />
-                      </button>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5 pl-10">
-                      {appAccounts.map((a) => {
-                        const on = mine.includes(a.id);
-                        return (
-                          <button
-                            key={a.id}
-                            aria-pressed={on}
-                            onClick={() => toggle(a.id)}
-                            className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-x13 transition-colors duration-[120ms] ${on ? "bg-accent-soft text-ink shadow-[inset_0_0_0_1px_var(--c-accent-ring)]" : "bg-secondary text-ink-tertiary hover:text-ink-secondary"}`}
-                          >
-                            {on && <CheckIcon size={11} weight="bold" className="text-accent" />}
-                            {a.name}
-                          </button>
-                        );
-                      })}
-                      <button
-                        onClick={() => {
-                          const a = addAccount(cid, app.name);
-                          updateBot(bot.id, { accountIds: [...mine, a.id] });
-                          toast(`${a.name} signed in`, { type: "success" });
-                        }}
-                        className="flex h-7 items-center gap-1 rounded-full px-2.5 text-x13 text-ink-tertiary transition-colors duration-[120ms] hover:bg-hover hover:text-ink"
-                      >
-                        <PlusIcon size={11} />
-                        Add account
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-              <button
-                onClick={() => ui.set({ connectAppsOpen: true, connectForBot: bot.id })}
-                className="flex h-[52px] w-full items-center gap-3 border-t-[0.5px] border-border-3 px-4 text-left text-x15 text-ink-secondary transition-colors duration-[120ms] hover:bg-hover hover:text-ink"
-              >
-                <span className="flex size-7 items-center justify-center rounded-[26%] bg-secondary">
-                  <PlusIcon size={14} />
-                </span>
-                Add an app
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {!every &&
+          all.map((c) => (
+            <label key={c.id} className="flex h-[52px] items-center gap-3 border-t-[0.5px] border-border-3 px-4">
+              <AppTile app={appById(c.appId) ?? { name: c.name, color: "#6b6b6b" }} size={28} />
+              <span className="min-w-0 flex-1 truncate text-x15 text-ink">{c.name}</span>
+              {c.signedOut && <span className="text-x13 text-danger">Signed out</span>}
+              <Toggle on={mine.includes(c.id)} onChange={() => toggle(c.id)} label={`Use ${c.name}`} />
+            </label>
+          ))}
+        <button
+          onClick={() => ui.set({ connectAppsOpen: true, connectForBot: bot.id })}
+          className="flex h-[52px] w-full items-center gap-3 border-t-[0.5px] border-border-3 px-4 text-left text-x15 text-ink-secondary transition-colors duration-[120ms] hover:bg-hover hover:text-ink"
+        >
+          <span className="flex size-7 items-center justify-center rounded-[26%] bg-secondary">
+            <PlusIcon size={14} />
+          </span>
+          Connect an app
+        </button>
       </Card>
       <p className="m-0 mt-2 px-3.5 text-x13 text-ink-tertiary">
-        {bot.allApps
-          ? `${bot.name} can use every app and account you connect, including new ones`
-          : `Pick the accounts ${bot.name} may use. An app can have several, like work and personal`}
+        {every
+          ? `${bot.name} can use every app you connect, including new ones`
+          : `Pick the ones ${bot.name} may use. An app can have several accounts, like work and personal`}
       </p>
     </Section>
   );

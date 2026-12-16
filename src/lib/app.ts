@@ -42,10 +42,6 @@ export const botStore = createStore(
     unread: [] as string[],
     /** Folders in the list of Bots. A Bot sits in one folder at most. */
     sections: [] as Folder[],
-    /** App ids connected to the account. */
-    connected: [] as string[],
-    /** Accounts signed in per app. */
-    accounts: [] as import("./bots").AppAccount[],
   },
   "ownbot:bots",
 );
@@ -77,17 +73,6 @@ export function openSettings(section: SettingsSection = "general") {
 
 export function addBot(bot: Bot) {
   botStore.set((s) => ({ bots: [...s.bots, bot] }));
-}
-
-/** Signs in one more account for an app (simulated) and returns it. */
-export function addAccount(appId: string, appName: string) {
-  const n = botStore.get().accounts.filter((a) => a.appId === appId).length + 1;
-  const account = { id: crypto.randomUUID(), appId, name: `${appName} ${n}` };
-  botStore.set((s) => ({
-    accounts: [...s.accounts, account],
-    connected: s.connected.includes(appId) ? s.connected : [...s.connected, appId],
-  }));
-  return account;
 }
 
 export type Folder = { id: string; name: string; botIds: string[]; collapsed?: boolean };

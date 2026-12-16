@@ -13,6 +13,7 @@ import { Picker } from "./components/tools/Picker";
 import { ComputerHud, hudText } from "./components/tools/ComputerUse";
 import { Button } from "./components/ui/Button";
 import { loadChats } from "./lib/chats";
+import { connections } from "./lib/connections";
 import { initDesktop } from "./lib/desktop";
 import { library } from "./lib/library";
 import { routines, runDue } from "./lib/routines";
@@ -33,7 +34,7 @@ async function start() {
   initGlobalShortcut();
   initMascotIdle();
   try {
-    await Promise.all([library, routines, skills].map((c) => c.load()));
+    await Promise.all([library, routines, skills, connections].map((c) => c.load()));
     await loadChats();
   } catch (e) {
     // Without the saved chats nothing may be written over them.
