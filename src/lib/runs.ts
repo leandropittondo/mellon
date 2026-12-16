@@ -5,6 +5,7 @@ import type { Attachment, Message, QueuedMessage } from "./bots";
 import { chats, isRunning, running, updateMessage, updateQueue } from "./chats";
 import { keepAttachment } from "./images";
 import { getMascot, setMascot } from "./mascot";
+import { open as questions } from "./questions";
 import { addTab, isOnScreen, openChat, view } from "./view";
 
 // Sends messages and runs the replies. Each chat has one reply at a time, and
@@ -26,6 +27,8 @@ export function send(botId: string, text: string, attachments: Attachment[] = []
     chatId = newChat(botId, text.slice(0, 60) || attachments[0]?.name || "New chat");
     openChat(botId, chatId);
   }
+  const waiting = questions.get().chats[chatId];
+  if (waiting && text && !attachments.length) return waiting.done(text);
   // Saved right away, so a file stays in the chat even if the reply fails.
   for (const a of attachments) keepAttachment(a).catch((e) => console.warn("Could not keep", a.name, e));
   const m: QueuedMessage = { id: crypto.randomUUID(), content: text, attachments, replyTo };

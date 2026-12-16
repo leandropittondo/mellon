@@ -22,6 +22,7 @@ import { messageEnter } from "../../lib/motion";
 import { TypingDots } from "../TypingDots";
 import { toast } from "../ui/Toast";
 import { AttachmentCard } from "./Attachments";
+import { QuestionCard } from "./QuestionCard";
 import { ACTION_BTN, ReactionChips, ReactionPicker } from "./Reactions";
 
 export type MessageHandlers = {
@@ -38,9 +39,10 @@ export function MessageRow({
   m,
   bot,
   quoted,
+  chatId,
   found,
   ...h
-}: { m: Message; bot: Bot; quoted?: Message; found?: boolean } & MessageHandlers) {
+}: { m: Message; bot: Bot; quoted?: Message; chatId?: string; found?: boolean } & MessageHandlers) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -159,7 +161,7 @@ export function MessageRow({
       )}
       {files}
       <div
-        className={`flex max-w-full items-start gap-2 ${isUser ? "flex-row-reverse" : ""}`}
+        className={`flex max-w-full items-start gap-2 ${isUser ? "flex-row-reverse" : ""} ${m.questions?.length ? "w-full" : ""}`}
       >
         {editing ? (
           <EditBubble
@@ -185,7 +187,10 @@ export function MessageRow({
             </div>
           )
         ) : (
-          <div className="min-w-0 max-w-[640px] py-[7px]">
+          <div className={`min-w-0 max-w-[640px] py-[7px] ${m.questions?.length ? "flex-1" : ""}`}>
+            {m.questions?.map((q, i) => (
+              <QuestionCard key={i} q={q} index={i} messageId={m.id} chatId={chatId} />
+            ))}
             {m.content && (
               <div className="prose-chat">
                 <ReactMarkdown

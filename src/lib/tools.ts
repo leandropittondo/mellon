@@ -4,6 +4,7 @@ import { botStore, updateBot } from "./app";
 import { chats, searchChats } from "./chats";
 import { runComputerTask, readTask } from "./computer";
 import { readAttachment } from "./files";
+import { askInChat, readQuestion } from "./questions";
 import type { StatusText } from "./status";
 
 // What a Bot can do besides talking. The list is the same for every Bot and
@@ -81,6 +82,43 @@ const LIST: Tool[] = [
       if (left.length === memory.length) return no("No saved fact matches that text.");
       updateBot(botId, { memory: left });
       return yes("Forgotten.");
+    },
+  },
+  {
+    name: "ask_user",
+    description:
+      "Ask the user something with buttons or a small form in the chat, and wait for the answer. Use it when you need a choice or a few details before you can go on, and there are clear options or several fields. One short question that needs no options: just ask it in your reply. Never ask for passwords, codes or card numbers.",
+    properties: {
+      title: string("The question, short."),
+      fields: {
+        type: "array",
+        minItems: 1,
+        maxItems: 8,
+        items: {
+          type: "object",
+          properties: {
+            id: string("Short name for the answer."),
+            label: string("What to fill in. Empty when the title says it all."),
+            type: { type: "string", enum: ["choice", "multiple", "text", "long_text", "number", "date"], description: "choice picks one option, multiple picks several." },
+            options: {
+              type: "array",
+              description: "For choice and multiple: 2 to 12.",
+              items: { type: "object", properties: { label: { type: "string" }, detail: string("A few words more, if needed.") }, required: ["label"] },
+            },
+            required: { type: "boolean", description: "True unless said otherwise." },
+          },
+          required: ["id", "type"],
+        },
+      },
+    },
+    required: ["title", "fields"],
+    run: async (i, { chatId, messageId, signal, onStep, say }) => {
+      const q = readQuestion(i);
+      if (typeof q === "string") return no(q);
+      onStep({ kind: "asking", text: say.asking });
+      const a = await askInChat(chatId, messageId, q, signal);
+      if (a === null) return no("The user stopped without answering.");
+      return yes(typeof a === "string" ? `The user wrote instead: ${a}` : `The user answered: ${JSON.stringify(a)}`);
     },
   },
   {

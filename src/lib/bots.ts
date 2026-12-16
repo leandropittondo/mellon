@@ -106,6 +106,25 @@ export type Chat = {
 
 export type QueuedMessage = { id: string; content: string; attachments?: Attachment[]; replyTo?: string };
 
+/** Something the Bot asks with buttons or a form. */
+export type Question = {
+  title: string;
+  fields: QuestionField[];
+  /** By field id, once it is answered. */
+  answers?: Record<string, string | string[]>;
+  /** Not answered, and no longer waited for. */
+  closed?: boolean;
+  /** What the person wrote in the chat instead. */
+  wrote?: string;
+};
+export type QuestionField = {
+  id: string;
+  label: string;
+  type: "choice" | "multiple" | "text" | "long_text" | "number" | "date";
+  options?: { label: string; detail?: string }[];
+  required?: boolean;
+};
+
 export type Message = {
   id: string;
   role: "user" | "assistant";
@@ -130,6 +149,8 @@ export type Message = {
   session?: string;
   /** On a user message: the note about the Bot (name, role, memory) sent with it. */
   note?: string;
+  /** What the Bot asked while it worked on this reply. */
+  questions?: Question[];
   /** A reply that did not come through; left out of what the model sees. */
   failed?: boolean;
 };

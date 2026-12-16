@@ -22,7 +22,7 @@ export function Transcript({
     shown.current = last?.id;
     if (landed && row && row.clientHeight > window.innerHeight - 250) row.scrollIntoView({ block: "start" });
     else end?.scrollIntoView({ block: "end" });
-  }, [chatId, messages.length, last?.content]);
+  }, [chatId, messages.length, last?.content, last?.questions?.length]);
 
   // A message found by the search comes into view and stands out for a moment.
   const [found, setFound] = useState<string>();
@@ -49,6 +49,7 @@ export function Transcript({
         <MessageRow
           key={m.id}
           m={m}
+          chatId={chatId}
           found={m.id === found}
           bot={bot}
           quoted={

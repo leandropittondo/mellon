@@ -17,6 +17,7 @@ const EN = {
   waiting: "Waiting for your OK…",
   using: (app: string) => `Using ${app}…`,
   looking: (app: string) => `Looking at ${app}…`,
+  asking: "Waiting for your answer…",
   readingFile: (name: string) => `Reading ${name}…`,
   searchingChats: "Looking through your chats…",
 };
@@ -37,6 +38,7 @@ const PT: StatusText = {
   waiting: "Aguardando seu OK…",
   using: (app) => `Usando ${app}…`,
   looking: (app) => `Olhando ${app}…`,
+  asking: "Aguardando sua resposta…",
   readingFile: (name) => `Lendo ${name}…`,
   searchingChats: "Procurando nas suas conversas…",
 };
@@ -54,6 +56,7 @@ const ES: StatusText = {
   waiting: "Esperando tu OK…",
   using: (app) => `Usando ${app}…`,
   looking: (app) => `Mirando ${app}…`,
+  asking: "Esperando tu respuesta…",
   readingFile: (name) => `Leyendo ${name}…`,
   searchingChats: "Buscando en tus chats…",
 };
