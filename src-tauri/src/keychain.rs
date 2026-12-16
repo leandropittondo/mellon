@@ -1,5 +1,8 @@
 // API keys live in the system keychain (macOS Keychain, Windows
 // Credential Manager), not in the webview's storage.
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex, MutexGuard};
+
 use keyring::{Entry, Error};
 
 const SERVICE: &str = "com.ownbot.desktop";
@@ -13,9 +16,25 @@ fn entry(provider: &str) -> Result<Entry, String> {
     Entry::new(SERVICE, account).map_err(|e| e.to_string())
 }
 
+// macOS can ask the person on every read, so each key is read once and kept in
+// memory until the app closes.
+static KEYS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
+
+fn keys() -> MutexGuard<'static, HashMap<String, String>> {
+    KEYS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn read(provider: &str) -> Result<Option<String>, String> {
+    // Held while reading, so two reads at once ask only once.
+    let mut keys = keys();
+    if let Some(key) = keys.get(provider) {
+        return Ok(Some(key.clone()));
+    }
     match entry(provider)?.get_password() {
-        Ok(key) => Ok(Some(key)),
+        Ok(key) => {
+            keys.insert(provider.into(), key.clone());
+            Ok(Some(key))
+        }
         Err(Error::NoEntry) => Ok(None),
         Err(e) => Err(e.to_string()),
     }
@@ -34,6 +53,7 @@ pub fn api_key_set(provider: String, key: String) -> Result<String, String> {
         return Err("The key is empty".into());
     }
     entry(&provider)?.set_password(key).map_err(|e| e.to_string())?;
+    keys().insert(provider, key.into());
     Ok(hint(key))
 }
 
@@ -50,7 +70,10 @@ pub fn api_key_hint(provider: String) -> Result<Option<String>, String> {
 #[tauri::command]
 pub fn api_key_delete(provider: String) -> Result<(), String> {
     match entry(&provider)?.delete_credential() {
-        Ok(()) | Err(Error::NoEntry) => Ok(()),
+        Ok(()) | Err(Error::NoEntry) => {
+            keys().remove(&provider);
+            Ok(())
+        }
         Err(e) => Err(e.to_string()),
     }
 }
