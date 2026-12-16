@@ -161,6 +161,8 @@ export type Attachment = {
   size: number;
   type: string;
   url?: string;
+  /** A chart the Bot made: the page shows in the chat itself. */
+  chart?: boolean;
   /** Voice memo: length in seconds, level peaks (0-1) and when each word was heard. */
   memo?: { duration: number; peaks: number[]; words: { w: string; t: number }[] };
 };

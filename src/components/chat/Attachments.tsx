@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
+  ArrowsOutSimpleIcon,
   BrowserIcon,
   DownloadSimpleIcon,
   FileIcon,
@@ -7,12 +8,13 @@ import {
   FileTextIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Attachment } from "../../lib/bots";
 import { attachmentBlob, isImage } from "../../lib/images";
 import { download, isPage } from "../../lib/library";
+import { useTheme } from "../../lib/theme";
 import { VoiceMemoCard } from "./VoiceMemo";
 
 export function formatBytes(n: number) {
@@ -128,8 +130,8 @@ export function AttachmentCard({
 // reach the app.
 const PAGE_RULES = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; form-action 'none'">`;
 
-function PageFrame({ html, title, className }: { html: string; title: string; className?: string }) {
-  return <iframe sandbox="allow-scripts" srcDoc={`<!doctype html>${PAGE_RULES}${html.replace(/^\s*<!doctype[^>]*>/i, "")}`} title={title} className={className} />;
+function PageFrame({ html, title, className, style, frame }: { html: string; title: string; className?: string; style?: React.CSSProperties; frame?: React.Ref<HTMLIFrameElement> }) {
+  return <iframe ref={frame} sandbox="allow-scripts" srcDoc={`<!doctype html>${PAGE_RULES}${html.replace(/^\s*<!doctype[^>]*>/i, "")}`} title={title} className={className} style={style} />;
 }
 
 /** The file itself while it is on screen. Null when it is gone. */
@@ -155,6 +157,38 @@ function useContent(a: Attachment | null, kind: "text" | "url") {
   return content;
 }
 
+/** A chart the Bot made, right in the chat. */
+export function ChartCard({ a, onOpen }: { a: Attachment; onOpen: () => void }) {
+  const html = useContent(a, "text");
+  const { theme } = useTheme();
+  const [height, setHeight] = useState(340);
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const fit = (e: MessageEvent) => {
+      const h = (e.data as { ownbotHeight?: unknown } | null)?.ownbotHeight;
+      if (e.source === frame.current?.contentWindow && typeof h === "number") setHeight(Math.min(900, Math.max(120, h)));
+    };
+    window.addEventListener("message", fit);
+    return () => window.removeEventListener("message", fit);
+  }, []);
+  if (html === null) return <AttachmentCard a={a} onOpen={onOpen} />;
+  return (
+    <div className="group relative w-full overflow-hidden rounded-2xl bg-elevated shadow-[0_0_0_0.5px_var(--c-border-2)]">
+      {html && <PageFrame frame={frame} html={themed(html, theme)} title={a.name} className="block w-full border-0" style={{ height }} />}
+      <div className="absolute top-2 right-2 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+        <button aria-label="Open" title="Open" onClick={onOpen} className={CARD_BTN}>
+          <ArrowsOutSimpleIcon size={14} />
+        </button>
+        <button aria-label="Save in Downloads" title="Save in Downloads" onClick={() => download(a)} className={CARD_BTN}>
+          <DownloadSimpleIcon size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+const CARD_BTN = "flex size-7 items-center justify-center rounded-full bg-elevated text-ink-tertiary transition-colors hover:text-ink";
+const themed = (html: string, theme: string) => html.replace("<html>", `<html data-theme="${theme}">`);
+
 /** Fullscreen viewer: images, PDFs (native viewer), pages and text files. */
 export function FileViewer({
   a,
@@ -166,6 +200,7 @@ export function FileViewer({
   const page = !!a && isPage(a);
   const asUrl = !!a && !page && (isImage(a) || a.type === "application/pdf");
   const content = useContent(a && (page || asUrl || isText(a)) ? a : null, asUrl ? "url" : "text");
+  const { theme } = useTheme();
   return (
     <Dialog.Root open={!!a} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
@@ -212,7 +247,7 @@ export function FileViewer({
                     className="h-full w-full max-w-[960px] rounded-lg bg-white"
                   />
                 ) : content && page ? (
-                  <PageFrame html={content} title={a.name} className="h-full w-full max-w-[1100px] rounded-lg border-0 bg-white" />
+                  <PageFrame html={themed(content, theme)} title={a.name} className="h-full w-full max-w-[1100px] rounded-lg border-0 bg-white" />
                 ) : typeof content === "string" && /\.md$/i.test(a.name) ? (
                   <div className="prose-chat selectable h-full w-full max-w-[820px] overflow-auto rounded-lg bg-elevated px-10 py-8 text-ink">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{content.slice(0, 400_000)}</ReactMarkdown>

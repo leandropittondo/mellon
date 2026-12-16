@@ -1,6 +1,7 @@
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { Api } from "./api";
 import { botStore, updateBot } from "./app";
+import { chartPage, readChart } from "./chart";
 import { chats, searchChats, updateMessage } from "./chats";
 import { runComputerTask, readTask } from "./computer";
 import { readAttachment } from "./files";
@@ -188,6 +189,37 @@ const LIST: Tool[] = [
       const file = await addToLibrary(botId, chatId, name, i.content);
       updateMessage(chatId, messageId, (m) => ({ attachments: [...(m.attachments ?? []).filter((a) => a.name !== name), file] }));
       return yes("Saved. The user sees it under your reply; don't repeat its content.");
+    },
+  },
+  {
+    name: "make_chart",
+    description: "Show numbers as a chart in the chat. Use it when a picture says more than a list: change over time (line) or a comparison (bar). Only real numbers you were given or found. One unit per chart.",
+    properties: {
+      title: string("What it shows."),
+      subtitle: string("The unit, period or source, if it helps."),
+      type: { type: "string", enum: ["bar", "line"] },
+      labels: { type: "array", items: { type: "string" }, description: "The points along the axis, in order." },
+      series: {
+        type: "array",
+        description: "Up to 8, most important first.",
+        items: {
+          type: "object",
+          properties: { name: { type: "string" }, values: { type: "array", items: { type: ["number", "null"] }, description: "One per label; null where there is none." } },
+          required: ["name", "values"],
+        },
+      },
+      prefix: string('Before each number, e.g. "R$ ".'),
+      suffix: string('After each number, e.g. "%".'),
+    },
+    required: ["title", "type", "labels", "series"],
+    run: async (i, { botId, chatId, messageId, onStep, say }) => {
+      const chart = readChart(i);
+      if (typeof chart === "string") return no(chart);
+      onStep({ kind: "writing", text: say.charting });
+      const name = `${chart.title.replace(/[/\\:]/g, "-").slice(0, 100)}.html`;
+      const file = { ...(await addToLibrary(botId, chatId, name, chartPage(chart))), chart: true };
+      updateMessage(chatId, messageId, (m) => ({ attachments: [...(m.attachments ?? []), file] }));
+      return yes("The chart shows under your reply. Say what it means; don't list its numbers again.");
     },
   },
   {

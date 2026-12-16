@@ -21,6 +21,7 @@ const EN = {
   readingFile: (name: string) => `Reading ${name}…`,
   searchingChats: "Looking through your chats…",
   making: (name: string) => `Writing ${name}…`,
+  charting: "Making the chart…",
 };
 export type StatusText = typeof EN;
 /** A line in whichever language the chat is in. */
@@ -43,6 +44,7 @@ const PT: StatusText = {
   readingFile: (name) => `Lendo ${name}…`,
   searchingChats: "Procurando nas suas conversas…",
   making: (name) => `Escrevendo ${name}…`,
+  charting: "Montando o gráfico…",
 };
 
 const ES: StatusText = {
@@ -62,6 +64,7 @@ const ES: StatusText = {
   readingFile: (name) => `Leyendo ${name}…`,
   searchingChats: "Buscando en tus chats…",
   making: (name) => `Escribiendo ${name}…`,
+  charting: "Haciendo el gráfico…",
 };
 
 // Frequent words that tell the three apart. Words two of them share are left out.

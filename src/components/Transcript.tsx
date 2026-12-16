@@ -24,6 +24,22 @@ export function Transcript({
     else end?.scrollIntoView({ block: "end" });
   }, [chatId, messages.length, last?.content, last?.questions?.length]);
 
+  // A chart gets its height only once it is drawn: the end stays in view if it was.
+  useEffect(() => {
+    const end = endRef.current;
+    const list = end?.parentElement;
+    const port = list?.parentElement;
+    if (!end || !list || !port) return;
+    let height = list.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const grown = list.clientHeight - height;
+      height = list.clientHeight;
+      if (grown > 0 && port.scrollHeight - grown - port.scrollTop - port.clientHeight < 40) end.scrollIntoView({ block: "end" });
+    });
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [chatId, messages.length === 0]);
+
   // A message found by the search comes into view and stands out for a moment.
   const [found, setFound] = useState<string>();
   useEffect(() => {

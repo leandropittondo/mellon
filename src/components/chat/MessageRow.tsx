@@ -21,7 +21,7 @@ import {
 import { messageEnter } from "../../lib/motion";
 import { TypingDots } from "../TypingDots";
 import { toast } from "../ui/Toast";
-import { AttachmentCard } from "./Attachments";
+import { AttachmentCard, ChartCard } from "./Attachments";
 import { QuestionCard } from "./QuestionCard";
 import { ACTION_BTN, ReactionChips, ReactionPicker } from "./Reactions";
 
@@ -137,9 +137,13 @@ export function MessageRow({
 
   const files = !!m.attachments?.length && (
         <div className={`mb-1.5 flex w-full max-w-[640px] flex-wrap gap-1.5 ${isUser ? "justify-end" : ""}`}>
-          {m.attachments.map((a) => (
-            <AttachmentCard key={a.id} a={a} onOpen={() => h.onOpenAttachment(a)} />
-          ))}
+          {m.attachments.map((a) =>
+            a.chart ? (
+              <ChartCard key={a.id} a={a} onOpen={() => h.onOpenAttachment(a)} />
+            ) : (
+              <AttachmentCard key={a.id} a={a} onOpen={() => h.onOpenAttachment(a)} />
+            ),
+          )}
         </div>
   );
 
