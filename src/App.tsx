@@ -6,7 +6,6 @@ import { isImage, loadImage, pruneImages, restoreImages, withoutImageData } from
 import { migrateApiKey } from "./lib/apiKey";
 import { FileViewer } from "./components/chat/Attachments";
 import { DropZone } from "./components/chat/DropZone";
-import { VoiceChat } from "./components/chat/VoiceChat";
 import { QuickAsk } from "./components/tools/QuickAsk";
 import { ShortcutsDialog } from "./components/tools/ShortcutsDialog";
 import { ComputerAsk } from "./components/tools/ComputerUse";
@@ -27,7 +26,7 @@ import { Transcript } from "./components/Transcript";
 import { Composer, composerEdit } from "./components/Composer";
 import { DetailsPanel } from "./components/DetailsPanel";
 import { ToastProvider } from "./components/ui/Toast";
-import { getMascot, setMascot, useMascotWhile } from "./lib/mascot";
+import { getMascot, setMascot } from "./lib/mascot";
 
 export default function App() {
   const allBots = useStore(botStore, (s) => s.bots);
@@ -62,9 +61,6 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [viewing, setViewing] = useState<Attachment | null>(null);
-  const [voiceOpen, setVoiceOpen] = useState(false);
-  const endVoice = useCallback(() => setVoiceOpen(false), []);
-  useMascotWhile(activeId, "listening", voiceOpen);
   const abortRef = useRef<AbortController | null>(null);
 
   const bot = allBots.find((b) => b.id === activeId) ?? bots[0];
@@ -481,9 +477,7 @@ export default function App() {
               threads={threadActions}
               onSelect={select}
               onToggleDetails={() => setDetailsOpen((o) => !o)}
-            >
-              <VoiceChat open={voiceOpen} bot={bot} onEnd={endVoice} />
-            </Header>
+            />
             <Transcript bot={bot} messages={messages} {...handlers} />
             <AnimatePresence>
               {home && <Home bot={bot} bots={bots} crew={!railOpen} onSelect={select} />}
@@ -496,7 +490,6 @@ export default function App() {
               onStop={() => abortRef.current?.abort()}
               replyTo={replyTo}
               onCancelReply={() => setReplyTo(null)}
-              onVoice={() => setVoiceOpen(true)}
             />
           </DropZone>
           <AnimatePresence initial={false}>

@@ -2,43 +2,20 @@ import { bots as seedBots, type Bot } from "./bots";
 import { createStore } from "./store";
 
 export type SettingsSection =
-  "general" | "account" | "usage" | "bot" | "permissions" | "vault";
-
-export type VaultItem = {
-  id: string;
-  kind: "login" | "payment" | "contact";
-  title: string;
-  subtitle: string;
-};
+  "general" | "bot" | "permissions";
 
 export type Rule = { id: string; text: string };
 
 export const prefs = createStore(
   {
     accent: "bot" as "bot" | "blue",
-    language: "system",
-    spellcheck: true,
     cmdEnter: false,
-    microphone: "default",
     summon: true,
-    openAtLogin: false,
-    menuBar: true,
-    autoUpdate: true,
-    hwAccel: true,
-    timezone: "auto",
     reviewMode: "auto",
     askFirst: [] as Rule[],
     neverAsk: [] as Rule[],
-    localTasks: "always",
     /** The Bot may ask to see and control apps on this Mac. */
     computerUse: true,
-    readTexts: false,
-    sendTexts: false,
-    routeTraffic: true,
-    securityKeys: true,
-    dataSharing: false,
-    notificationSound: "tick",
-    vault: [] as VaultItem[],
     /** The list of Bots on the left. */
     railOpen: true,
     /** Who replies: DeepSeek through an OpenRouter key ("openrouter"), the

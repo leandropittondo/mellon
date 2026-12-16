@@ -846,51 +846,6 @@ a[href] {
   transition: opacity 0.15s ease;
 }
 
-/* Island morph (voice-call popover). The card opens clipped to the
-   header pill's box and unclips over 0.3s on a spring linear(); closing runs
-   the same keyframes back in 0.22s. Widths come from --island-from-w (pill)
-   and --island-card-w (card), set when the card mounts. */
-:root {
-  --ease-island: linear(0, 0.01588 2%, 0.05618 4%, 0.11201 6%, 0.1768 8%, 0.2458 10%, 0.31562 12%, 0.38392 14%, 0.44914 16%, 0.51029 18%, 0.56683 20%, 0.61852 22%, 0.66534 24%, 0.70743 26%, 0.74501 28%, 0.77838 30%, 0.80788 32%, 0.83383 34%, 0.85658 36%, 0.87645 38%, 0.89376 40%, 0.92183 44%, 0.94282 48%, 0.95838 52%, 0.96984 56%, 0.97823 60%, 0.98435 64%, 0.98878 68%, 0.99198 72%, 0.99594 80%, 0.99829 90%, 1 100%);
-  --island-pill-clip: inset(0 calc((100% - var(--island-from-w, 100%)) / 2) calc(100% - 40px) calc((100% - var(--island-from-w, 100%)) / 2) round 20px);
-  --island-shift: translate(calc((var(--island-card-w) - var(--island-from-w, 100%)) / 2 - 6px), -6px);
-}
-@keyframes island-unclip { from { clip-path: var(--island-pill-clip); } }
-@keyframes island-clip { to { clip-path: var(--island-pill-clip); } }
-@keyframes island-shadow-in { 0%, 50% { opacity: 0; } to { opacity: 1; } }
-@keyframes island-shadow-out { 0% { opacity: 1; } 20%, to { opacity: 0; } }
-@keyframes island-reveal-in { 0%, 25% { opacity: 0; } to { opacity: 1; } }
-@keyframes island-reveal-out { 0% { opacity: 1; } 45%, to { opacity: 0; } }
-@keyframes island-identity-in { from { transform: var(--island-shift); } }
-@keyframes island-identity-out { to { transform: var(--island-shift); } }
-@keyframes island-avatar-in { from { transform: scale(calc(24 / 36)); } }
-@keyframes island-avatar-out { to { transform: scale(calc(24 / 36)); } }
-@keyframes island-pillname-out { 0% { opacity: 1; transform: none; } 35% { opacity: 0; } to { opacity: 0; transform: translateX(12px); } }
-@keyframes island-pillname-in { 0% { opacity: 0; transform: translateX(12px); } 65% { opacity: 0; } to { opacity: 1; transform: none; } }
-
-.island-card { --island-radius: 18px; }
-.island-card .island-surface { clip-path: inset(0 round var(--island-radius)); }
-.island-card .island-shadow { border-radius: var(--island-radius); box-shadow: var(--shadow-modal); }
-.island-card .island-avatar { transform-origin: 0 50%; }
-.island-card .island-pillname { opacity: 0; }
-.island-card [data-anim] { animation-duration: 0.3s; animation-timing-function: var(--ease-island); animation-fill-mode: both; }
-.island-card[data-state="closing"] [data-anim] { animation-duration: 0.22s; }
-.island-card[data-state="open"] .island-surface { animation-name: island-unclip; }
-.island-card[data-state="open"] .island-shadow { animation-name: island-shadow-in; }
-.island-card[data-state="open"] .island-reveal { animation-name: island-reveal-in; }
-.island-card[data-state="open"] .island-identity { animation-name: island-identity-in; }
-.island-card[data-state="open"] .island-avatar { animation-name: island-avatar-in; }
-.island-card[data-state="open"] .island-pillname { animation-name: island-pillname-out; }
-.island-card[data-state="closing"] .island-surface { animation-name: island-clip; }
-.island-card[data-state="closing"] .island-shadow { animation-name: island-shadow-out; }
-.island-card[data-state="closing"] .island-reveal { animation-name: island-reveal-out; }
-.island-card[data-state="closing"] .island-identity { animation-name: island-identity-out; }
-.island-card[data-state="closing"] .island-avatar { animation-name: island-avatar-out; }
-.island-card[data-state="closing"] .island-pillname { animation-name: island-pillname-in; }
-@media (prefers-reduced-motion: reduce) {
-  .island-card [data-anim] { animation-name: none !important; }
-}
-
 /* Summon picker window: the page must not paint over the screen. */
 html.picker-root,
 html.picker-root body,

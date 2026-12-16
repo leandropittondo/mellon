@@ -7,7 +7,6 @@ import {
   LockSimpleIcon,
   PencilSimpleIcon,
   PlusIcon,
-  ShareNetworkIcon,
   TrashIcon,
   XIcon,
 } from "@phosphor-icons/react";
@@ -76,17 +75,6 @@ export function ManageBotDialog() {
             }}
           >
             <div className="absolute top-2.5 right-2.5 flex gap-1.5">
-              <CoverButton
-                label="Share"
-                onClick={() => {
-                  navigator.clipboard?.writeText(`ownbot://bot/${bot.id}`);
-                  toast("Link copied", {
-                    description: "Only people you invite can open it",
-                  });
-                }}
-              >
-                <ShareNetworkIcon size={16} />
-              </CoverButton>
               <CoverButton label="Close" onClick={() => ui.set({ manageBotId: null })}>
                 <XIcon size={16} />
               </CoverButton>

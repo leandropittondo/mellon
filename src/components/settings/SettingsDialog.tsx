@@ -1,12 +1,8 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
-  ChartBarIcon,
   GearSixIcon,
-  LockKeyIcon,
   RobotIcon,
   ShieldCheckIcon,
-  UserCircleIcon,
-  UserPlusIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
@@ -14,32 +10,22 @@ import { useState, type ReactNode } from "react";
 import { ScrollArea } from "../ScrollArea";
 import { type SettingsSection, ui } from "../../lib/app";
 import { useStore } from "../../lib/store";
-import { toast } from "../ui/Toast";
 import {
-  AccountPane,
   BotPane,
   GeneralPane,
   PermissionsPane,
-  UsagePane,
-  VaultPane,
 } from "./panes";
 
 const NAV: { id: SettingsSection; label: string; icon: ReactNode }[] = [
   { id: "general", label: "General", icon: <GearSixIcon /> },
-  { id: "account", label: "Account", icon: <UserCircleIcon /> },
-  { id: "usage", label: "Usage", icon: <ChartBarIcon /> },
   { id: "bot", label: "Bot", icon: <RobotIcon /> },
   { id: "permissions", label: "Permissions", icon: <ShieldCheckIcon /> },
-  { id: "vault", label: "Vault", icon: <LockKeyIcon /> },
 ];
 
 const PANES: Record<SettingsSection, () => ReactNode> = {
   general: GeneralPane,
-  account: AccountPane,
-  usage: UsagePane,
   bot: BotPane,
   permissions: PermissionsPane,
-  vault: VaultPane,
 };
 
 export function SettingsDialog() {
@@ -73,13 +59,6 @@ export function SettingsDialog() {
                   {n.label}
                 </button>
               ))}
-              <button
-                onClick={() => toast("Invite link copied", { type: "success" })}
-                className="mt-auto flex h-9 w-full items-center gap-[9px] rounded-lg px-[9px] text-left text-x15 text-ink transition-colors duration-[120ms] outline-none hover:bg-hover [&_svg]:size-[18px]"
-              >
-                <UserPlusIcon />
-                Invite teammates
-              </button>
             </nav>
             <ScrollPane key={section} title={label}>
               <ActivePane />

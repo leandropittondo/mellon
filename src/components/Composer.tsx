@@ -70,7 +70,6 @@ type Props = {
   onStop: () => void;
   replyTo?: Message | null;
   onCancelReply?: () => void;
-  onVoice?: () => void;
 };
 
 // Expands on a newline or wrap; once expanded it stays until the field is empty.
@@ -93,7 +92,6 @@ export function Composer({
   onStop,
   replyTo,
   onCancelReply,
-  onVoice,
 }: Props) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [dictating, setDictating] = useState(false);
@@ -249,7 +247,7 @@ export function Composer({
   const hasAtt = attachments.length > 0;
   const topH = (replyTo ? REPLY_H : 0) + (hasAtt ? CHIPS_H : 0);
   const isExpanded = expanded || topH > 0;
-  const showSend = hasText || busy || hasAtt;
+  const canSend = hasText || hasAtt;
   const height = isExpanded ? 10 + topH + textHeight + 46 : COMPACT_HEIGHT;
 
   return (
@@ -380,11 +378,10 @@ export function Composer({
               <MicrophoneIcon size={16} weight="fill" />
             </button>
             <button
-              aria-label={
-                busy ? "Stop" : showSend ? "Send message" : "Start voice chat"
-              }
-              onClick={busy ? onStop : showSend ? submit : onVoice}
-              className="composer-cta"
+              aria-label={busy ? "Stop" : "Send message"}
+              disabled={!busy && !canSend}
+              onClick={busy ? onStop : submit}
+              className="composer-cta disabled:opacity-40"
               style={
                 {
                   "--cta-fill": bot.accent,
@@ -394,20 +391,14 @@ export function Composer({
             >
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.span
-                  key={busy ? "stop" : showSend ? "send" : "voice"}
+                  key={busy ? "stop" : "send"}
                   initial={{ opacity: 0, scale: 0.6, filter: "blur(2px)" }}
                   animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
                   exit={{ opacity: 0, scale: 0.6, filter: "blur(2px)" }}
                   transition={{ duration: 0.15 }}
                   className="flex"
                 >
-                  {busy ? (
-                    <StopIcon size={14} weight="fill" />
-                  ) : showSend ? (
-                    <ArrowUpIcon size={16} weight="bold" />
-                  ) : (
-                    <WaveformGlyph />
-                  )}
+                  {busy ? <StopIcon size={14} weight="fill" /> : <ArrowUpIcon size={16} weight="bold" />}
                 </motion.span>
               </AnimatePresence>
             </button>
@@ -467,31 +458,6 @@ function MenuItem({
       </span>
       {label}
     </Menu.Item>
-  );
-}
-
-// Five rounded bars, the voice-chat glyph.
-function WaveformGlyph() {
-  const bars = [6, 12, 8, 12, 6];
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="currentColor"
-      aria-hidden
-    >
-      {bars.map((h, i) => (
-        <rect
-          key={i}
-          x={1.5 + i * 3}
-          y={(16 - h) / 2}
-          width="1.8"
-          height={h}
-          rx="0.9"
-        />
-      ))}
-    </svg>
   );
 }
 

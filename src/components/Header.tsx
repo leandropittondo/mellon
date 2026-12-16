@@ -21,9 +21,9 @@ const ROW =
   "flex h-9 cursor-default items-center gap-2.5 rounded-[11px] px-2 outline-none select-none data-[highlighted]:bg-hover";
 
 // Top left, clear of the traffic lights: the bot switcher, then buttons for
-// the Bot's settings, a new chat and earlier chats. Share and the account menu
-// sit top right. On the home screen the crew under the composer does the
-// switching, so the switcher and Share step aside.
+// the Bot's settings, a new chat and earlier chats. Its routines and files and
+// the menu sit top right. On the home screen the crew under the composer does
+// the switching, so the switcher steps aside.
 export function Header({
   bot,
   bots,
@@ -33,7 +33,6 @@ export function Header({
   threads,
   onSelect,
   onToggleDetails,
-  children,
 }: {
   bot: Bot;
   bots: Bot[];
@@ -44,14 +43,13 @@ export function Header({
   threads: ThreadActions;
   onSelect: (id: string) => void;
   onToggleDetails: () => void;
-  children?: React.ReactNode;
 }) {
   const unread = useStore(botStore, (s) => s.unread);
   const others = unread.filter((id) => id !== bot.id).length;
   const primary = bots[0];
   return (
     <header
-      className={`absolute inset-x-0 top-0 z-10 flex h-14 items-center pr-3 ${rail ? "pl-3" : "pl-[84px]"}`}
+      className={`absolute inset-x-0 top-0 z-10 flex h-14 items-center pr-3 ${home ? "" : "bg-gradient-to-b from-pane from-75% to-transparent"} ${rail ? "pl-3" : "pl-[84px]"}`}
       // The empty bar is the title bar: it catches the mouse so the window can
       // be dragged by it, and double-click zooms as in other Mac apps.
       data-tauri-drag-region
@@ -116,7 +114,7 @@ export function Header({
                     </Menu.Item>
                     <Menu.Item className={ROW} onClick={onToggleDetails}>
                       <InfoIcon size={16} className="text-ink-secondary" />
-                      {bot.name} details
+                      Routines and files
                     </Menu.Item>
                     <Menu.Item className={ROW} onClick={() => ui.set({ createBotOpen: true })}>
                       <PlusIcon size={16} className="text-ink-secondary" />
@@ -157,14 +155,11 @@ export function Header({
             <GearSixIcon size={17} />
           </ToolButton>
         )}
-        {!home && (
-          <button className="island h-9 rounded-full bg-elevated px-4 text-x15 shadow-[var(--shadow-inline)]">
-            Share
-          </button>
-        )}
+        <ToolButton label={`${bot.name}: routines and files`} onClick={onToggleDetails}>
+          <SidebarSimpleIcon size={17} className="-scale-x-100" />
+        </ToolButton>
         <AccountMenu />
       </div>
-      {children}
     </header>
   );
 }
