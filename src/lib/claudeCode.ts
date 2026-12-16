@@ -120,9 +120,9 @@ export async function runClaude({
   }
 }
 
-/** The text a user message sends: the quote it replies to, then its words and
- * the names of its attachments. */
-export function userText(m: Message, messages: Message[]): string {
+/** The text a user message sends: the quote it replies to, its words, the names
+ * of its attachments and what its files say. */
+export function userText(m: Message, messages: Message[], inFiles = ""): string {
   const quoted = m.replyTo
     ? messages.find((x) => x.id === m.replyTo)?.content
     : undefined;
@@ -130,5 +130,5 @@ export function userText(m: Message, messages: Message[]): string {
   const files = m.attachments?.length
     ? `\n\n[Attached: ${m.attachments.map((a) => a.name).join(", ")}]`
     : "";
-  return (lead + m.content + files).trim();
+  return `${lead}${m.content}${files}${inFiles && `\n\n${inFiles}`}`.trim();
 }

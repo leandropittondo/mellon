@@ -1,4 +1,4 @@
-import type { Attachment, Chat, Message } from "./bots";
+import type { Attachment, Chat } from "./bots";
 
 // What the chats carry besides words: images, files and voice memos from the
 // user. Each is kept once, by its id, in IndexedDB. Images are kept at the size the model sees.
@@ -126,7 +126,7 @@ export type ImageBlock = {
   source: { type: "base64"; media_type: "image/png" | "image/jpeg"; data: string };
 };
 
-async function imageBlock(blob: Blob): Promise<ImageBlock> {
+export async function imageBlock(blob: Blob): Promise<ImageBlock> {
   const url = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result as string);
@@ -141,23 +141,6 @@ async function imageBlock(blob: Blob): Promise<ImageBlock> {
       data: url.slice(url.indexOf(",") + 1),
     },
   };
-}
-
-/** The images of these messages ready to send, by attachment id. Only the
- * latest ones: older images stay in the chat by name. */
-export async function imageBlocks(messages: Message[]): Promise<Map<string, ImageBlock>> {
-  const out = new Map<string, ImageBlock>();
-  await Promise.all(
-    messages
-      .flatMap((m) => m.attachments ?? [])
-      .filter(isImage)
-      .slice(-MAX_IMAGES)
-      .map(async (a) => {
-        const blob = await loadImage(a);
-        if (blob) out.set(a.id, await imageBlock(blob));
-      }),
-  );
-  return out;
 }
 
 /** Chats as they are saved: without the data kept here, and without blob:

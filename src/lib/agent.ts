@@ -9,7 +9,8 @@ import { botStore, prefs } from "./app";
 import { type ClaudeContent, type ClaudeEvent, ClaudeCodeError, claudeStatus, runClaude, userText } from "./claudeCode";
 import { MissingKeyError, openApi } from "./api";
 import { chats } from "./chats";
-import { type ImageBlock, imageBlocks, isImage, MAX_IMAGES } from "./images";
+import { fileText, type Seen, seenIn } from "./files";
+import { isImage } from "./images";
 import { narrator, type StatusText, statusText } from "./status";
 import { CLAUDE_CODE_TOOLS, runTool, type Step, TOOLS, type ToolContext } from "./tools";
 import type { Bot, Message } from "./bots";
@@ -112,15 +113,15 @@ const sayFor = (messages: Message[]) =>
   statusText(messages.filter((m) => m.role === "user").map((m) => m.content));
 
 /** A user message's images, then its text. */
-function userContent(text: string, m: Message, images: Map<string, ImageBlock>) {
-  const seen = (m.attachments ?? []).flatMap((a) => images.get(a.id) ?? []);
-  return [...seen, ...(text ? [{ type: "text" as const, text }] : [])];
+function userContent(text: string, m: Message, seen: Seen) {
+  const images = (m.attachments ?? []).flatMap((a) => seen.images.get(a.id) ?? []);
+  return [...images, ...(text ? [{ type: "text" as const, text }] : [])];
 }
 
 /** The API conversation for a chat: each reply replays the exact turns it was
  * made of, and each note goes back where it was sent, so the history only ever
  * grows at the end. */
-async function history(messages: Message[], prompt: string, images: Map<string, ImageBlock>): Promise<BetaMessageParam[]> {
+async function history(messages: Message[], prompt: string, seen: Seen): Promise<BetaMessageParam[]> {
   const out: BetaMessageParam[] = [];
   // Past the image limit the oldest ones leave the history, which makes the
   // reasoning after them invalid too: those replies go as text.
@@ -128,8 +129,8 @@ async function history(messages: Message[], prompt: string, images: Map<string, 
   for (const m of messages) {
     if (m.pending || m.failed) continue;
     if (m.role === "user") {
-      if (images.size >= MAX_IMAGES && m.attachments?.some((a) => isImage(a) && !images.has(a.id))) changed = true;
-      const content = userContent(userText(m, messages), m, images);
+      if (seen.full && m.attachments?.some((a) => isImage(a) && !seen.images.has(a.id))) changed = true;
+      const content = userContent(userText(m, messages, fileText(m, seen)), m, seen);
       if (content.length) out.push({ role: "user", content });
       if (m.note) out.push({ role: "system", content: m.note });
     } else if (m.turns?.length && m.prompt === prompt && !changed) out.push(...(m.turns as BetaMessageParam[]));
@@ -181,7 +182,7 @@ async function replyWithApiKey(args: ReplyArgs): Promise<ReplyResult> {
   onStep({ kind: "thinking", text: say.thinking });
 
   const { messages } = soFar(args);
-  const images = await imageBlocks(messages);
+  const seen = await seenIn(messages);
   const prompt = promptId(api.model);
 
   // A note goes after the new message only when the Bot's profile changed
@@ -189,7 +190,7 @@ async function replyWithApiKey(args: ReplyArgs): Promise<ReplyResult> {
   const delivered = [...messages].reverse().find((m) => m.note)?.note;
   const fresh = profileNote(bot);
   const note = fresh !== delivered ? fresh : undefined;
-  const convo = await history(messages, prompt, images);
+  const convo = await history(messages, prompt, seen);
   if (note) convo.push({ role: "system", content: note });
 
   const turns: BetaMessageParam[] = [];
@@ -327,17 +328,17 @@ async function replyWithClaudeCode(args: ReplyArgs): Promise<ReplyResult> {
   const prev = [...earlier].reverse().find((m) => m.role === "assistant");
   const resume = !!prev?.session;
   const session = prev?.session ?? crypto.randomUUID();
-  const images = await imageBlocks(resume ? [last] : [...earlier, last]);
+  const seen = await seenIn(resume ? [last] : [...earlier, last]);
   const content: ClaudeContent[] = [];
   if (!resume && earlier.length) {
     content.push({ type: "text", text: "The chat so far:" });
     for (const m of earlier) {
-      const text = m.role === "user" ? userText(m, messages) : m.content.trim();
-      if (text) content.push(...userContent(`${m.role === "user" ? "User" : "You"}: ${text}`, m, images));
+      const text = m.role === "user" ? userText(m, messages, fileText(m, seen)) : m.content.trim();
+      if (text) content.push(...userContent(`${m.role === "user" ? "User" : "You"}: ${text}`, m, seen));
     }
     content.push({ type: "text", text: "The user's new message:" });
   }
-  content.push(...userContent(userText(last, messages), last, images));
+  content.push(...userContent(userText(last, messages, fileText(last, seen)), last, seen));
   if (signal.aborted) return { refused: false };
 
   const say = sayFor(messages);
