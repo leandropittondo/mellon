@@ -122,7 +122,7 @@ export function Header({
                     </Menu.Item>
                     <Menu.Item
                       className={ROW}
-                      onClick={() => ui.set({ connectAppsOpen: true, connectForBot: null })}
+                      onClick={() => ui.set({ connectAppsOpen: true, connectForBot: null, connectTo: null })}
                     >
                       <SquaresFourIcon size={16} className="text-ink-secondary" />
                       Connect apps

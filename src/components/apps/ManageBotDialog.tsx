@@ -178,7 +178,7 @@ function BotApps({ bot }: { bot: Bot }) {
             </label>
           ))}
         <button
-          onClick={() => ui.set({ connectAppsOpen: true, connectForBot: bot.id })}
+          onClick={() => ui.set({ connectAppsOpen: true, connectForBot: bot.id, connectTo: null })}
           className="flex h-[52px] w-full items-center gap-3 border-t-[0.5px] border-border-3 px-4 text-left text-x15 text-ink-secondary transition-colors duration-[120ms] hover:bg-hover hover:text-ink"
         >
           <span className="flex size-7 items-center justify-center rounded-[26%] bg-secondary">

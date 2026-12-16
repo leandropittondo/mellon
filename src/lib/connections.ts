@@ -2,10 +2,10 @@ import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { OAuthClientInformationMixed, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { deleteApiKey, getApiKey, saveApiKey } from "./apiKey";
-import { type App, appById } from "./apps";
+import { type App, APPS, appById } from "./apps";
 import { needsOk, ask } from "./approvals";
 import type { Api } from "./api";
-import { botStore } from "./app";
+import { botStore, ui, updateBot } from "./app";
 import type { Bot } from "./bots";
 import { createCollection } from "./db";
 import { call, isTauri } from "./tauri";
@@ -39,7 +39,7 @@ type Secret = {
 };
 
 const PORT = 28765;
-const REDIRECT = `http://127.0.0.1:${PORT}/callback`;
+export const REDIRECT = `http://127.0.0.1:${PORT}/callback`;
 
 const secrets = new Map<string, Secret>();
 async function secretOf(id: string): Promise<Secret> {
@@ -57,6 +57,13 @@ async function keepSecret(id: string, change: Partial<Secret>) {
 }
 
 class SignInNeeded extends Error {}
+
+/** The service only lets in apps it registered, so it needs a client ID. */
+export class ClientNeeded extends Error {
+  constructor() {
+    super("This service only lets in apps it has registered. Ask it for a client ID and add it here.");
+  }
+}
 
 /** Signs in through the person's browser. Without `signIn` it only renews. */
 class Provider implements OAuthClientProvider {
@@ -230,7 +237,88 @@ export async function connectApp(app: App | null, input: ConnectInput = {}, agai
     return c;
   } catch (e) {
     if (!again) await forget(id);
+    throw /dynamic client registration/i.test(String(e)) ? new ClientNeeded() : e;
+  }
+}
+
+/** Lets a Bot that uses only some apps use these too. */
+export const giveApps = (bot: Bot | undefined, ids: string[]) => {
+  if (bot && bot.allApps === false) updateBot(bot.id, { accountIds: [...new Set([...(bot.accountIds ?? []), ...ids])] });
+};
+
+const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/** Connects an app because the person asked the Bot to. They approve the
+ * address first and sign in in their own browser; tokens and client IDs go in
+ * Connect apps, never in the chat. */
+export async function connectForBot(
+  botId: string,
+  input: { name: string; url: string },
+  { signal, waiting, signingIn }: { signal: AbortSignal; waiting: () => void; signingIn: (name: string) => void },
+): Promise<{ ok: boolean; result: string }> {
+  const bot = botStore.get().bots.find((b) => b.id === botId);
+  const byName = APPS.find((a) => bare(a.name) === bare(input.name) || a.id === bare(input.name));
+  let app = input.url ? undefined : byName;
+  let url = app?.url ?? "";
+  if (input.url) {
+    try {
+      url = new URL(input.url).toString();
+    } catch {
+      return { ok: false, result: "That is not a web address." };
+    }
+    if (!url.startsWith("https://")) return { ok: false, result: "The address must start with https://." };
+    app = APPS.find((a) => new URL(a.url).toString() === url);
+  }
+  if (!url) return { ok: false, result: "That app is not in the list. Find the address of its official MCP server, on its own site, and call again with the url." };
+  const had = connections.all().find((c) => new URL(c.url).toString() === url);
+  if (had && !had.signedOut) {
+    giveApps(bot, [had.id]);
+    return { ok: true, result: `${had.name} is connected already. Use app_actions to see what it does.` };
+  }
+  const name = had?.name ?? app?.name ?? (input.name.slice(0, 60) || new URL(url).hostname);
+  const showForm = (needsClient?: boolean) =>
+    ui.set({
+      connectAppsOpen: true,
+      connectTo: app ? { appId: app.id } : { appId: "custom", url, name, needsClient },
+      connectForBot: bot?.allApps === false ? botId : null,
+      ...(bot?.allApps === false ? { manageBotId: botId } : {}),
+    });
+  if (app && app.auth !== "oauth") {
+    showForm();
+    return { ok: false, result: `${name} needs ${app.auth === "token" ? "an access token" : "a client ID"}. Connect apps is open on it now, with the steps: the user finishes there. Never ask for it in the chat.` };
+  }
+
+  waiting();
+  const ok = await ask(
+    {
+      title: `Connect ${name}?`,
+      detail: `${url}\n\nIf it has a sign-in, it opens in your browser. Your Bots will read what it answers and can use what it offers.${app ? "" : " This address isn't in Ownbot's list: connect it only if you trust it."}`,
+      allow: "Connect",
+    },
+    signal,
+  );
+  if (signal.aborted) return { ok: false, result: "Stopped by the user." };
+  if (!ok) return { ok: false, result: "The user said no to this. Don't try to do it another way." };
+
+  signingIn(name);
+  const stop = () => void call("oauth_cancel").catch(() => {});
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    const c = await connectApp(app ?? null, { url, name }, had);
+    giveApps(bot, [c.id]);
+    return {
+      ok: true,
+      result: `${c.name} is connected. Its name for app_actions and use_app is "${c.name}". It can do: ${c.tools.map((t) => t.name).slice(0, 60).join(", ") || "nothing yet"}.`,
+    };
+  } catch (e) {
+    if (signal.aborted) return { ok: false, result: "Stopped by the user." };
+    if (e instanceof ClientNeeded) {
+      showForm(true);
+      return { ok: false, result: `${name} only lets in apps it has registered, and Ownbot isn't one yet. The user has to ask ${name} for an OAuth client ID for Ownbot, with the redirect address ${REDIRECT}. Connect apps is open with a place for it. Never ask for it in the chat.` };
+    }
     throw e;
+  } finally {
+    signal.removeEventListener("abort", stop);
   }
 }
 
@@ -258,8 +346,8 @@ function find(botId: string, name: unknown): Connection | string {
   const mine = bot ? connectionsOf(bot) : [];
   const wanted = String(name ?? "").trim().toLowerCase();
   const c = mine.find((x) => x.name.toLowerCase() === wanted) ?? mine.find((x) => x.appId === wanted);
-  if (c?.signedOut) return `${c.name} is signed out. The user has to connect it again in Connect apps.`;
-  return c ?? `No connected app is called "${name}". ${mine.length ? `Connected: ${mine.map((x) => x.name).join(", ")}.` : "The user connects apps in Connect apps."}`;
+  if (c?.signedOut) return `${c.name} is signed out. Call connect_app to connect it again.`;
+  return c ?? `No connected app is called "${name}". ${mine.length ? `Connected: ${mine.map((x) => x.name).join(", ")}.` : "Use connect_app to connect one."}`;
 }
 
 /** What an app can do: every action in a line, or the details of some. */
@@ -338,7 +426,7 @@ export async function callApp(
     if (signal.aborted) return { ok: false, result: "Stopped by the user." };
     if (e instanceof SignInNeeded || /signed out|unauthori[sz]ed|\b401\b|invalid_grant/i.test(String(e))) {
       connections.update(c.id, { signedOut: true });
-      return { ok: false, result: `${c.name} is signed out. The user has to connect it again in Connect apps.` };
+      return { ok: false, result: `${c.name} is signed out. Call connect_app to connect it again.` };
     }
     return { ok: false, result: `${c.name} didn't do it: ${e instanceof Error ? e.message : String(e)}` };
   }

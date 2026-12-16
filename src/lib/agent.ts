@@ -72,7 +72,7 @@ function profileNote(bot: Bot): string {
     memory.length
       ? `Your memory:\n${memory.map((m) => `- ${m}`).join("\n")}`
       : "Your memory is empty.",
-    apps.length ? `Connected apps: ${apps.map((c) => `${c.name}${c.signedOut ? " (signed out)" : ""}`).join(", ")}.` : "No apps are connected. The user connects them in Connect apps.",
+    apps.length ? `Connected apps: ${apps.map((c) => `${c.name}${c.signedOut ? " (signed out)" : ""}`).join(", ")}.` : "No apps are connected. Use connect_app to connect one.",
     skills.length ? `Your skills:\n${skills.map((s) => `- ${s.name}: ${s.when}`).join("\n")}` : "",
     `Today is ${new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}.`,
   ]

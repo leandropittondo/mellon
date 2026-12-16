@@ -53,6 +53,8 @@ export const ui = createStore({
   connectAppsOpen: false,
   /** When set, Connect apps adds what you connect to this Bot. */
   connectForBot: null as string | null,
+  /** The app Connect apps opens on, when a Bot needs the person to finish. */
+  connectTo: null as { appId: string; url?: string; name?: string; needsClient?: boolean } | null,
   /** The routine being written: a saved one, or a new one for a Bot. */
   routine: null as { botId: string; id?: string } | null,
   manageBotId: null as string | null,

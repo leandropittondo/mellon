@@ -1,10 +1,9 @@
 import { ArrowSquareOutIcon, CheckIcon, MagnifyingGlassIcon, PlusIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { botStore, ui, updateBot } from "../../lib/app";
+import { botStore, ui } from "../../lib/app";
 import { APP_CATEGORIES, APPS, appById, type App, type AppCategory } from "../../lib/apps";
-import type { Bot } from "../../lib/bots";
-import { connectApp, type Connection, type ConnectInput, connections, disconnectApp } from "../../lib/connections";
+import { ClientNeeded, connectApp, type Connection, type ConnectInput, connections, disconnectApp, giveApps, REDIRECT } from "../../lib/connections";
 import { useCollection } from "../../lib/db";
 import { useStore } from "../../lib/store";
 import { call, isTauri } from "../../lib/tauri";
@@ -41,7 +40,11 @@ export function ConnectAppsPanel({ botId: forBot, onBack }: { botId: string | nu
   const bot = useStore(botStore, (s) => s.bots.find((b) => b.id === forBot));
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<AppCategory | null>(null);
+  const to = useStore(ui, (s) => s.connectTo);
   const [detail, setDetail] = useState<App | "custom" | null>(null);
+  useEffect(() => {
+    if (to) setDetail(appById(to.appId) ?? "custom");
+  }, [to]);
   const all = useCollection(connections);
 
   const q = query.trim().toLowerCase();
@@ -62,12 +65,15 @@ export function ConnectAppsPanel({ botId: forBot, onBack }: { botId: string | nu
       ];
 
   return (
-      <Stack depth={detail ? 1 : 0} pageKey={detail === "custom" ? "custom" : detail ? detail.id : "list"}>
+      <Stack depth={detail ? 1 : 0} pageKey={detail === "custom" ? `custom ${to?.url ?? ""}` : detail ? detail.id : "list"}>
         {detail ? (
           <AppDetail
             app={detail === "custom" ? null : detail}
             botId={forBot}
-            onBack={() => setDetail(null)}
+            onBack={() => {
+              setDetail(null);
+              ui.set({ connectTo: null });
+            }}
           />
         ) : (
           <>
@@ -171,10 +177,6 @@ function useApp(appId: string, botId: string | null) {
   return { mine, bot, done: mine.some(has), signedOut: mine.some((c) => c.signedOut) };
 }
 
-const give = (bot: Bot | undefined, ids: string[]) => {
-  if (bot && bot.allApps === false) updateBot(bot.id, { accountIds: [...new Set([...(bot.accountIds ?? []), ...ids])] });
-};
-
 function AppRow({ app, botId, onOpen }: { app: App; botId: string | null; onOpen: () => void }) {
   const { mine, bot, done, signedOut } = useApp(app.id, botId);
   const add = mine.length > 0 && !done;
@@ -197,7 +199,7 @@ function AppRow({ app, botId, onOpen }: { app: App; botId: string | null; onOpen
         onClick={(e) => {
           e.stopPropagation();
           if (!add) return onOpen();
-          give(bot, mine.map((c) => c.id));
+          giveApps(bot, mine.map((c) => c.id));
           toast(`${bot!.name} can use ${app.name} now`, { type: "success" });
         }}
         className={`flex h-7 min-w-[78px] items-center justify-center gap-1 rounded-full px-3 text-x13 font-medium transition-colors duration-[120ms] ${
@@ -226,7 +228,10 @@ function AppDetail({ app, botId, onBack }: { app: App | null; botId: string | nu
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [another, setAnother] = useState(false);
-  const [f, setF] = useState<ConnectInput>({});
+  // What the Bot already knows, when it sent the person here.
+  const [to] = useState(() => (app ? null : ui.get().connectTo));
+  const [f, setF] = useState<ConnectInput>({ url: to?.url, name: to?.name });
+  const [needsClient, setNeedsClient] = useState(!!to?.needsClient);
   // Leaving gives up on a sign-in that is waiting in the browser.
   const waiting = useRef(false);
   const cancel = () => {
@@ -241,13 +246,14 @@ function AppDetail({ app, botId, onBack }: { app: App | null; botId: string | nu
     try {
       const input = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v?.trim() || undefined])) as ConnectInput;
       const c = await connectApp(app, input, again);
-      give(bot, [c.id]);
+      giveApps(bot, [c.id]);
       setF({});
       setAnother(false);
       toast(`${c.name} connected`, { type: "success", description: `${c.tools.length} ${c.tools.length === 1 ? "action" : "actions"} for ${bot?.name ?? "your Bots"}` });
       if (!app) onBack();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof ClientNeeded && !app) setNeedsClient(true);
+      else setError(e instanceof Error ? e.message : String(e));
     } finally {
       waiting.current = false;
       setPending(false);
@@ -260,7 +266,7 @@ function AppDetail({ app, botId, onBack }: { app: App | null; botId: string | nu
     </Field>
   );
   const form = !mine.length || another || !app || mine.some((c) => c.signedOut && app.auth === "token");
-  const ready = !app ? !!f.url?.trim() : app.auth === "token" ? !!f.token?.trim() : app.auth === "client" ? !!f.clientId?.trim() : true;
+  const ready = !app ? !!f.url?.trim() && (!needsClient || !!f.clientId?.trim() || !!f.token?.trim()) : app.auth === "token" ? !!f.token?.trim() : app.auth === "client" ? !!f.clientId?.trim() : true;
   const actions = app ? mine.flatMap((c) => c.tools).filter((t, i, all) => all.findIndex((x) => x.name === t.name) === i) : [];
 
   return (
@@ -303,8 +309,13 @@ function AppDetail({ app, botId, onBack }: { app: App | null; botId: string | nu
             {(!app || another) && input("name", "Name", { placeholder: app ? `${app.name}, work` : "Optional" })}
             {app?.auth === "token" && input("token", "Access token", { type: "password" })}
             {!app && input("token", "Access token", { type: "password", placeholder: "Only if it doesn't have a sign-in page" })}
-            {app?.auth === "client" && input("clientId", "Client ID")}
-            {app?.auth === "client" && input("clientSecret", "Client secret", { type: "password" })}
+            {needsClient && (
+              <p className="selectable m-0 rounded-xl bg-secondary px-3.5 py-3 text-x14 leading-[20px] text-ink-secondary">
+                This service only lets in apps it has registered. Ask it for an OAuth client ID for Ownbot, with the redirect address <span className="break-all text-ink">{REDIRECT}</span>, and add it here.
+              </p>
+            )}
+            {(app?.auth === "client" || needsClient) && input("clientId", "Client ID")}
+            {(app?.auth === "client" || needsClient) && input("clientSecret", "Client secret", { type: "password", placeholder: needsClient ? "Only if it gave you one" : undefined })}
             <Button type="submit" variant="primary" size="lg" className="mx-auto mt-1 min-w-[160px]" disabled={!ready || pending}>
               {pending ? "Connecting…" : "Connect"}
             </Button>

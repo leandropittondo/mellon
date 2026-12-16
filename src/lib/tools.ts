@@ -5,7 +5,8 @@ import { useBrowser } from "./browser";
 import { chartPage, readChart } from "./chart";
 import { chats, searchChats, updateMessage } from "./chats";
 import { runComputerTask, readTask } from "./computer";
-import { appName, callApp, describeApp } from "./connections";
+import { APPS } from "./apps";
+import { appName, callApp, connectForBot, describeApp } from "./connections";
 import { notify } from "./desktop";
 import { readAttachment } from "./files";
 import { addToLibrary, FILE_TYPES, library } from "./library";
@@ -223,6 +224,18 @@ const LIST: Tool[] = [
       setEnabled(r!, i.action === "resume");
       return yes(i.action === "resume" ? "It runs again." : "Paused.");
     },
+  },
+  {
+    name: "connect_app",
+    description: `Connect an app or service for the user, or connect a signed out one again, when they ask for it or a task needs it. This is also how you install an MCP server or a connector in yourself. The user approves it, then signs in in their own browser, which opens by itself; you wait here. In the list: ${APPS.map((a) => a.name).join(", ")}. Anything else needs the address of its MCP server: one the user gave, or the official one you found on the service's own site.`,
+    properties: { name: string("The app's name."), url: string("The https address of its MCP server. Leave out for an app in the list.") },
+    required: ["name"],
+    run: (i, { botId, signal, onStep, say }) =>
+      connectForBot(botId, { name: str(i.name), url: str(i.url) }, {
+        signal,
+        waiting: () => onStep({ kind: "asking", text: say.waiting }),
+        signingIn: (name) => onStep({ kind: "asking", text: say.connecting(quote(name)) }),
+      }),
   },
   {
     name: "app_actions",
