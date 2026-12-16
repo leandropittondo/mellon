@@ -13,6 +13,8 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { addAccount, botStore, ui, updateBot } from "../../lib/app";
 import { appById } from "../../lib/apps";
+import { useCollection } from "../../lib/db";
+import { skills } from "../../lib/skills";
 import { useStore } from "../../lib/store";
 import { AVATAR_COLORS, textOn, type Bot } from "../../lib/bots";
 import { AvatarPicker } from "../AvatarPicker";
@@ -128,6 +130,7 @@ export function ManageBotDialog() {
 
           <div className="mt-6 flex flex-col gap-6 px-2">
             <Memory bot={bot} />
+            <Skills bot={bot} />
             <BotApps bot={bot} />
             {bot.id !== botStore.get().bots[0].id && (
               <button
@@ -246,6 +249,48 @@ function BotApps({ bot }: { bot: Bot }) {
           ? `${bot.name} can use every app and account you connect, including new ones`
           : `Pick the accounts ${bot.name} may use. An app can have several, like work and personal`}
       </p>
+    </Section>
+  );
+}
+
+// Ways of doing things the person taught this Bot, or all of them.
+function Skills({ bot }: { bot: Bot }) {
+  const mine = useCollection(skills).filter((s) => !s.botId || s.botId === bot.id);
+  return (
+    <Section title="Skills">
+      <Card>
+        {mine.map((s) => (
+          <div key={s.id} className="group flex items-center gap-3 border-b-[0.5px] border-border-3 pr-3 pl-4">
+            <button onClick={() => ui.set({ teach: { id: s.id } })} className="flex min-w-0 flex-1 flex-col py-2.5 text-left outline-none">
+              <span className="truncate text-x15 text-ink">{s.name}</span>
+              <span className="truncate text-x13 text-ink-tertiary">
+                {!s.botId && "All Bots"}
+                {!s.botId && s.when && " · "}
+                {s.when}
+              </span>
+            </button>
+            <button
+              aria-label={`Delete ${s.name}`}
+              onClick={() => {
+                skills.remove(s.id);
+                toast("Skill deleted", { action: { label: "Undo", onClick: () => skills.add(s) } });
+              }}
+              className="flex size-7 items-center justify-center rounded-full text-ink-tertiary opacity-0 transition-[opacity,background-color] duration-[120ms] group-hover:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100"
+            >
+              <XIcon size={14} />
+            </button>
+          </div>
+        ))}
+        <button
+          onClick={() => ui.set({ teach: {} })}
+          className="flex h-[52px] w-full items-center gap-3 px-4 text-left text-x15 text-ink-secondary transition-colors duration-[120ms] hover:bg-hover hover:text-ink"
+        >
+          <span className="flex size-7 items-center justify-center rounded-[26%] bg-secondary">
+            <PlusIcon size={14} />
+          </span>
+          Teach a skill
+        </button>
+      </Card>
     </Section>
   );
 }

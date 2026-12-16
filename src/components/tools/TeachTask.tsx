@@ -1,101 +1,105 @@
-import { PauseIcon, PlayIcon, StopIcon } from "@phosphor-icons/react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
-import { ui } from "../../lib/app";
+import { useState } from "react";
+import { botStore, ui } from "../../lib/app";
+import type { Bot } from "../../lib/bots";
+import { chats } from "../../lib/chats";
+import { send } from "../../lib/runs";
+import { skillByName, skills } from "../../lib/skills";
 import { useStore } from "../../lib/store";
-import { spring } from "../../lib/motion";
+import { view } from "../../lib/view";
+import { Field } from "../settings/panes";
 import { Button } from "../ui/Button";
-import { TextInput } from "../ui/Controls";
+import { Switch, TextInput } from "../ui/Controls";
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from "../ui/Dialog";
 import { toast } from "../ui/Toast";
 
-// Teach a task: a recording HUD floats over the window while you show the Bot
-// what to do; stopping asks for a name. Screen capture itself is not wired yet.
-export function TeachTask({ botName }: { botName: string }) {
-  const recording = useStore(ui, (s) => s.teachOpen);
-  const [paused, setPaused] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const [naming, setNaming] = useState(false);
-  const [name, setName] = useState("");
+/** Teaches a Bot a way of doing something, or changes one it knows. */
+export function TeachTask({ bot: onScreen }: { bot: Bot }) {
+  const teach = useStore(ui, (s) => s.teach);
+  const manage = useStore(ui, (s) => s.manageBotId);
+  const bot = useStore(botStore, (s) => s.bots.find((b) => b.id === manage)) ?? onScreen;
+  const close = () => ui.set({ teach: null });
+  return (
+    <Dialog open={!!teach} onOpenChange={(o) => !o && close()}>
+      {teach && <Form key={teach.id ?? "new"} id={teach.id} bot={bot} fromChat={!manage} onClose={close} />}
+    </Dialog>
+  );
+}
 
-  useEffect(() => {
-    if (!recording) return;
-    setSeconds(0);
-    setPaused(false);
-  }, [recording]);
+const AREA =
+  "selectable w-full resize-none rounded-[10px] bg-elevated px-3 py-2 text-x15 leading-[21px] text-ink shadow-[0_0_0_0.5px_var(--c-border-2)] outline-none placeholder:text-ink-quaternary focus:shadow-[0_0_0_0.5px_var(--c-border-1),0_0_0_3px_var(--c-hover)]";
 
-  useEffect(() => {
-    if (!recording || paused) return;
-    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(t);
-  }, [recording, paused]);
+function Form({ id, bot, fromChat, onClose }: { id?: string; bot: Bot; fromChat: boolean; onClose: () => void }) {
+  const old = skills.get(id);
+  const [name, setName] = useState(old?.name ?? "");
+  const [when, setWhen] = useState(old?.when ?? "");
+  const [steps, setSteps] = useState(old?.steps ?? "");
+  const [all, setAll] = useState(old ? !old.botId : false);
+  const chatHasSomething = !!chats.get(view.get().open[bot.id])?.messages.length;
+  const taken = skillByName(bot.id, name);
+  const clash = !!taken && taken.id !== id;
+  const ready = !!name.trim() && !!steps.trim() && !clash;
 
-  const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  const stop = () => {
-    ui.set({ teachOpen: false });
-    setName("");
-    setNaming(true);
+  const save = () => {
+    const s = { name: name.trim(), when: when.trim(), steps: steps.trim(), botId: all ? undefined : (old?.botId ?? bot.id) };
+    if (old) skills.update(old.id, s);
+    else skills.add({ ...s, id: crypto.randomUUID(), createdAt: Date.now() });
+    toast("Skill saved", { type: "success", description: `Ask ${all ? "any Bot" : bot.name} for “${s.name}”, or just for the task` });
+    onClose();
   };
 
   return (
-    <>
-      <AnimatePresence>
-        {recording && (
-          <motion.div
-            initial={{ opacity: 0, y: -12, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.96 }}
-            transition={spring.pill}
-            className="fixed top-14 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-ink pr-1.5 pl-4 text-on-ink shadow-[var(--shadow-popover)]"
-          >
-            <span className={`size-2.5 rounded-full bg-[#e72e3b] ${paused ? "" : "animate-pulse"}`} />
-            <span className="text-x14">{paused ? "Paused" : `Teaching ${botName}`}</span>
-            <span className="w-9 text-x14 tabular-nums opacity-60">{time}</span>
-            <button
-              aria-label={paused ? "Resume" : "Pause"}
-              onClick={() => setPaused((p) => !p)}
-              className="flex size-8 items-center justify-center rounded-full bg-on-ink/10 transition-colors hover:bg-on-ink/20"
+    <form
+      className="flex min-h-0 flex-col"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) save();
+      }}
+    >
+      <DialogHeader title={old ? "Edit skill" : `Teach ${bot.name} a skill`} />
+      <DialogBody className="flex flex-col gap-4">
+        {!old && fromChat && chatHasSomething && (
+          <div className="flex items-center gap-3 rounded-xl bg-secondary py-2.5 pr-2.5 pl-3.5">
+            <span className="flex-1 text-x14 text-ink-secondary">Did you just do it together in this chat?</span>
+            <Button
+              className="!bg-elevated"
+              onClick={() => {
+                send(bot.id, "Save what we did in this chat as a skill, so you can do it the same way next time.");
+                onClose();
+              }}
             >
-              {paused ? <PlayIcon size={14} weight="fill" /> : <PauseIcon size={14} weight="fill" />}
-            </button>
-            <button
-              aria-label="Stop recording"
-              onClick={stop}
-              className="flex h-8 items-center gap-1.5 rounded-full bg-on-ink px-3 text-x13 font-medium text-ink transition-opacity hover:opacity-90"
-            >
-              <StopIcon size={12} weight="fill" className="text-[#e72e3b]" />
-              Done
-            </button>
-          </motion.div>
+              Write it from the chat
+            </Button>
+          </div>
         )}
-      </AnimatePresence>
-
-      <Dialog open={naming} onOpenChange={setNaming} size="sm">
-        <DialogHeader title="Name this task" />
-        <DialogBody>
-          <TextInput
-            autoFocus
-            value={name}
-            placeholder="e.g. File weekly expenses"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && name.trim() && save()}
+        <Field label="Name">
+          <TextInput autoFocus value={name} maxLength={60} placeholder="Weekly expenses" onChange={(e) => setName(e.target.value)} />
+        </Field>
+        {clash && <p className="m-0 -mt-2 pl-1 text-x13 text-danger">There is a skill with this name already</p>}
+        <Field label="When to use it">
+          <TextInput value={when} maxLength={200} placeholder="When I send receipts or ask for the week's expenses" onChange={(e) => setWhen(e.target.value)} />
+        </Field>
+        <Field label="How to do it">
+          <textarea
+            value={steps}
+            rows={7}
+            placeholder={"1. Read each receipt: date, place, amount\n2. Group them by category\n3. Make a spreadsheet with the totals"}
+            onChange={(e) => setSteps(e.target.value)}
+            className={AREA}
           />
-          <p className="m-0 mt-2 text-x13 text-ink-tertiary">{time} recorded. {botName} can repeat it when you ask.</p>
-        </DialogBody>
-        <DialogFooter>
-          <Button className="flex-1" onClick={() => setNaming(false)}>
-            Discard
-          </Button>
-          <Button variant="primary" className="flex-1" disabled={!name.trim()} onClick={save}>
-            Save
-          </Button>
-        </DialogFooter>
-      </Dialog>
-    </>
+        </Field>
+        <label className="flex items-center justify-between px-1 text-x14 text-ink">
+          All my Bots can use it
+          <Switch checked={all} onChange={setAll} label="All my Bots can use it" />
+        </label>
+      </DialogBody>
+      <DialogFooter>
+        <Button size="lg" className="flex-1" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button size="lg" type="submit" variant="primary" className="flex-1" disabled={!ready}>
+          Save
+        </Button>
+      </DialogFooter>
+    </form>
   );
-
-  function save() {
-    setNaming(false);
-    toast("Task saved", { type: "success", description: `${botName} learned "${name.trim()}"` });
-  }
 }

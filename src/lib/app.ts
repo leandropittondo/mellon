@@ -62,7 +62,8 @@ export const ui = createStore({
   manageBotId: null as string | null,
   deleteBotId: null as string | null,
   shortcutsOpen: false,
-  teachOpen: false,
+  /** The skill being written: a saved one, or a new one. */
+  teach: null as { id?: string } | null,
   quickAskOpen: false,
   /** What Bots wait for the person to approve, one at a time. */
   asks: [] as import("./approvals").Ask[],

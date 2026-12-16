@@ -23,6 +23,8 @@ const EN = {
   scheduling: "Setting up the routine…",
   making: (name: string) => `Writing ${name}…`,
   charting: "Making the chart…",
+  following: (skill: string) => `Following “${skill}”…`,
+  learning: "Saving the skill…",
 };
 export type StatusText = typeof EN;
 /** A line in whichever language the chat is in. */
@@ -47,6 +49,8 @@ const PT: StatusText = {
   scheduling: "Configurando a rotina…",
   making: (name) => `Escrevendo ${name}…`,
   charting: "Montando o gráfico…",
+  following: (skill) => `Seguindo “${skill}”…`,
+  learning: "Salvando a skill…",
 };
 
 const ES: StatusText = {
@@ -68,6 +72,8 @@ const ES: StatusText = {
   scheduling: "Configurando la rutina…",
   making: (name) => `Escribiendo ${name}…`,
   charting: "Haciendo el gráfico…",
+  following: (skill) => `Siguiendo “${skill}”…`,
+  learning: "Guardando la skill…",
 };
 
 // Frequent words that tell the three apart. Words two of them share are left out.

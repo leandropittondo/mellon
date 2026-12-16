@@ -17,6 +17,7 @@ import { initDesktop } from "./lib/desktop";
 import { library } from "./lib/library";
 import { routines, runDue } from "./lib/routines";
 import { finishBeforeClosing } from "./lib/runs";
+import { skills } from "./lib/skills";
 import { isMainWindow, isTauri } from "./lib/tauri";
 import { goTo, openChat, view } from "./lib/view";
 
@@ -32,7 +33,7 @@ async function start() {
   initGlobalShortcut();
   initMascotIdle();
   try {
-    await Promise.all([library, routines].map((c) => c.load()));
+    await Promise.all([library, routines, skills].map((c) => c.load()));
     await loadChats();
   } catch (e) {
     // Without the saved chats nothing may be written over them.

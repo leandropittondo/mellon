@@ -8,6 +8,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { Menu } from "@base-ui/react/menu";
 import {
   ArrowUpIcon,
+  GraduationCapIcon,
   MicrophoneIcon,
   PaperclipIcon,
   PlusIcon,
@@ -487,7 +488,7 @@ function AttachMenu({ onAttach }: { onAttach: () => void }) {
               label="Attach files"
               onClick={onAttach}
             />
-            <MenuItem icon={<RecordGlyph />} label="Teach a task" onClick={() => ui.set({ teachOpen: true })} />
+            <MenuItem icon={<GraduationCapIcon size={16} />} label="Teach a skill" onClick={() => ui.set({ teach: {} })} />
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
@@ -514,15 +515,5 @@ function MenuItem({
       </span>
       {label}
     </Menu.Item>
-  );
-}
-
-// Record mark used for "Teach a task": red ring with a filled dot.
-function RecordGlyph() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <circle cx="8" cy="8" r="6.25" stroke="#e72e3b" strokeWidth="1.5" />
-      <circle cx="8" cy="8" r="3.5" fill="#e72e3b" />
-    </svg>
   );
 }

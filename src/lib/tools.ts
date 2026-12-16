@@ -9,12 +9,14 @@ import { readAttachment } from "./files";
 import { addToLibrary, FILE_TYPES, library } from "./library";
 import { askInChat, readQuestion } from "./questions";
 import { describe, readSchedule, routines, saveRoutine, setEnabled } from "./routines";
+import { saveSkill, skillByName, skillsOf } from "./skills";
 import type { StatusText } from "./status";
 import { isOnScreen } from "./view";
 
 // What a Bot can do besides talking. The list is the same for every Bot and
 // every reply: the model's saved reasoning is valid only with the same tools,
-// and a steady list costs less to send.
+// and a steady list costs less to send. What changes (its skills) is in the
+// Bot's note.
 
 const MEMORY_LIMIT = 40;
 const MEMORY_TEXT_LIMIT = 300;
@@ -218,6 +220,34 @@ const LIST: Tool[] = [
       }
       setEnabled(r!, i.action === "resume");
       return yes(i.action === "resume" ? "It runs again." : "Paused.");
+    },
+  },
+  {
+    name: "use_skill",
+    description: "Read the steps of one of your skills, which your note lists. Do it before a task that a skill covers, then follow them.",
+    properties: { name: string("The skill's name.") },
+    required: ["name"],
+    run: (i, { botId, onStep, say }) => {
+      const s = skillByName(botId, str(i.name));
+      if (!s) return no(`No skill has that name. ${skillsOf(botId).map((x) => x.name).join(", ")}`);
+      onStep({ kind: "remembering", text: say.following(quote(s.name)) });
+      return yes(`The user taught you this:\n\n${s.steps}`);
+    },
+  },
+  {
+    name: "save_skill",
+    description: "Save a way of doing something so you can do it the same way later. Use it only when the user asks you to learn or keep it, or corrects a skill you have. A skill with the same name is replaced.",
+    properties: {
+      name: string("Short, e.g. Weekly report."),
+      when: string("When to use it, one sentence."),
+      steps: string("How to do it: the steps, the format, what to avoid. Complete enough to follow without this chat."),
+    },
+    required: ["name", "when", "steps"],
+    run: (i, { botId, onStep, say }) => {
+      const [name, when, steps] = [str(i.name).slice(0, 80), str(i.when).slice(0, 300), str(i.steps).slice(0, 20_000)];
+      if (!name || !when || !steps) return no("Give name, when and steps.");
+      onStep({ kind: "remembering", text: say.learning });
+      return yes(saveSkill(botId, { name, when, steps }) ? "Saved." : "Saved over the skill with that name.");
     },
   },
   {

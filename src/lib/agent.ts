@@ -11,6 +11,7 @@ import { MissingKeyError, openApi } from "./api";
 import { chats } from "./chats";
 import { fileText, type Seen, seenIn } from "./files";
 import { isImage } from "./images";
+import { skillsOf } from "./skills";
 import { narrator, type StatusText, statusText } from "./status";
 import { CLAUDE_CODE_TOOLS, runTool, type Step, TOOLS, type ToolContext } from "./tools";
 import type { Bot, Message } from "./bots";
@@ -58,6 +59,7 @@ const SYSTEM = [
 
 function profileNote(bot: Bot): string {
   const memory = bot.memory ?? [];
+  const skills = skillsOf(bot.id);
   return [
     "Ownbot note (not from the user):",
     `Your name: ${bot.name}.`,
@@ -65,6 +67,7 @@ function profileNote(bot: Bot): string {
     memory.length
       ? `Your memory:\n${memory.map((m) => `- ${m}`).join("\n")}`
       : "Your memory is empty.",
+    skills.length ? `Your skills:\n${skills.map((s) => `- ${s.name}: ${s.when}`).join("\n")}` : "",
     `Today is ${new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}.`,
   ]
     .filter(Boolean)

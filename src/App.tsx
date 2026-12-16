@@ -312,7 +312,7 @@ export default function App() {
       <ManageBotDialog />
       <ShortcutsDialog />
       <ComputerAsk />
-      <TeachTask botName={bot.name} />
+      <TeachTask bot={bot} />
       <RoutineDialog />
       <QuickAsk open={quickAskOpen} onOpenChange={(o) => ui.set({ quickAskOpen: o })} bot={bot} onSend={sendNow} />
       <ConnectAppsDialog />

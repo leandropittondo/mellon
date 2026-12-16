@@ -3,6 +3,7 @@ import { chats } from "../lib/chats";
 import { library, removeFromLibrary } from "../lib/library";
 import { routines } from "../lib/routines";
 import { stop } from "../lib/runs";
+import { skills } from "../lib/skills";
 import { useStore } from "../lib/store";
 import { BotAvatar } from "./BotAvatar";
 import { Button } from "./ui/Button";
@@ -14,6 +15,7 @@ function removeAll(id: string) {
   const mine = chats.all().filter((c) => c.botId === id);
   mine.forEach((c) => stop(c.id));
   routines.remove(...routines.all().filter((r) => r.botId === id).map((r) => r.id));
+  skills.remove(...skills.all().filter((x) => x.botId === id).map((x) => x.id));
   chats.remove(...mine.map((c) => c.id));
   library.all().filter((x) => x.botId === id).forEach((x) => void removeFromLibrary(x.id));
 }
