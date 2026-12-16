@@ -23,7 +23,9 @@
         "trafficLightPosition": {
           "x": 16,
           "y": 20
-        }
+        },
+        "visible": false,
+        "backgroundThrottling": "disabled"
       }
     ],
     "security": {
@@ -34,6 +36,11 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "resources": {
+      "sounds/tick.wav": "tick.wav",
+      "sounds/chime.wav": "chime.wav",
+      "sounds/pop.wav": "pop.wav"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -11,11 +11,16 @@ export const prefs = createStore(
     accent: "bot" as "bot" | "blue",
     cmdEnter: false,
     summon: true,
+    /** In the menu bar even with the window closed. */
+    keepRunning: true,
+    menuBar: true,
+    notifications: true,
     reviewMode: "auto",
     askFirst: [] as Rule[],
     neverAsk: [] as Rule[],
     /** The Bot may ask to see and control apps on this Mac. */
     computerUse: true,
+    notificationSound: "tick",
     /** The list of Bots on the left. */
     railOpen: true,
     /** Who replies: DeepSeek through an OpenRouter key ("openrouter"), the

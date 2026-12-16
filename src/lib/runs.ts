@@ -2,7 +2,9 @@ import { toast } from "../components/ui/Toast";
 import { friendlyError, needsSetup, reply, type Step } from "./agent";
 import { botStore, openSettings } from "./app";
 import type { Attachment, Message, QueuedMessage } from "./bots";
+import { preview } from "./bots";
 import { chats, isRunning, running, updateMessage, updateQueue } from "./chats";
+import { notify } from "./desktop";
 import { keepAttachment } from "./images";
 import { getMascot, setMascot } from "./mascot";
 import { open as questions } from "./questions";
@@ -154,11 +156,13 @@ export async function run(chatId: string, message: QueuedMessage): Promise<Outco
     failed: failed || (!written && kind !== "finished") || undefined,
   }));
 
-  // A reply that lands while you are elsewhere waits for you: unread dot and
-  // an alert.
+  // A reply that lands while you are elsewhere waits for you: unread dot, an
+  // alert and a notification.
   const waits = kind === "finished" && !isOnScreen(botId, chatId);
   if (waits) {
     botStore.set((s) => ({ unread: s.unread.includes(botId) ? s.unread : [...s.unread, botId] }));
+    const bot = botStore.get().bots.find((b) => b.id === botId);
+    if (bot) notify(bot.name, preview(written, 160) || "Your file is ready", chatId);
   }
   if (others(botId).length) setMascot(botId, "thinking");
   else setMascot(botId, kind === "finished" || kind === "failed" ? (waits ? "alerting" : kind) : "idle");

@@ -5,6 +5,7 @@ mod computer;
 mod db;
 mod desktop;
 mod keychain;
+mod notify;
 mod picker;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -25,14 +26,22 @@ pub fn run() {
         bridge::relay(path.as_ref());
         return;
     }
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default()
+        // Opening Ownbot again brings back the one that is running.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show_main(app)));
     #[cfg(unix)]
     let builder = builder.manage(bridge::Bridges::default());
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_notification::init());
     builder
         .manage(claude::Runs::default())
         .manage(computer::Control::default())
         .manage(db::Db::default())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--hidden"]),
+        ))
         .invoke_handler(tauri::generate_handler![
             picker::picker_access,
             picker::screen_access,
@@ -55,7 +64,9 @@ pub fn run() {
             claude::claude_cancel,
             db::db_load,
             db::db_write,
+            desktop::desktop_sync,
             desktop::save_download,
+            notify::notify,
             #[cfg(unix)]
             bridge::claude_answer
         ])
@@ -63,8 +74,18 @@ pub fn run() {
             #[cfg(desktop)]
             app.handle()
                 .plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
+            notify::setup(app.handle());
+            desktop::setup(app.handle())?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                desktop::show_main(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

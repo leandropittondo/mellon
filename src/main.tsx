@@ -13,9 +13,11 @@ import { Picker } from "./components/tools/Picker";
 import { ComputerHud, hudText } from "./components/tools/ComputerUse";
 import { Button } from "./components/ui/Button";
 import { loadChats } from "./lib/chats";
+import { initDesktop } from "./lib/desktop";
 import { library } from "./lib/library";
 import { finishBeforeClosing } from "./lib/runs";
 import { isTauri } from "./lib/tauri";
+import { goTo, openChat, view } from "./lib/view";
 
 initTheme();
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
@@ -37,6 +39,13 @@ async function start() {
     return;
   }
   show(<App />);
+  initDesktop({
+    newChat: () => {
+      openChat(view.get().botId, undefined);
+      window.dispatchEvent(new Event("ownbot:focus-composer"));
+    },
+    openChat: goTo,
+  }).catch(console.error);
   if (isTauri) finishBeforeClosing().catch(console.error);
 }
 

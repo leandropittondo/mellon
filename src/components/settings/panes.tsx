@@ -9,7 +9,9 @@ import { useEffect, useState } from "react";
 import { prefs, type Rule } from "../../lib/app";
 import { apiKeyHint, deleteApiKey, type KeyProvider, saveApiKey } from "../../lib/apiKey";
 import { claudeStatus, type ClaudeStatus } from "../../lib/claudeCode";
+import { notify, opensAtLogin, setOpensAtLogin } from "../../lib/desktop";
 import { useStore } from "../../lib/store";
+import { isTauri } from "../../lib/tauri";
 import { useTheme, type ThemePref } from "../../lib/theme";
 import { Button } from "../ui/Button";
 import { Kbd, Select, Switch, TextInput } from "../ui/Controls";
@@ -45,6 +47,11 @@ const VERSION = "0.1.0";
 export function GeneralPane() {
   const { pref, setPref } = useTheme();
   const [accent, setAccent] = usePref("accent");
+  const [sound, setSound] = usePref("notificationSound");
+  const [atLogin, setAtLogin] = useState(false);
+  useEffect(() => {
+    opensAtLogin().then(setAtLogin, () => {});
+  }, []);
   return (
     <Pane>
       <Section title="Appearance">
@@ -85,6 +92,57 @@ export function GeneralPane() {
               <Kbd>Space</Kbd>
             </span>
             <Toggle k="summon" label="Summon keyboard shortcut" />
+          </Row>
+        </Card>
+      </Section>
+      <Section title="In the background">
+        <Card>
+          <Row label="Keep running when the window is closed" hint="Quit with ⌘Q">
+            <Toggle k="keepRunning" label="Keep running when the window is closed" />
+          </Row>
+          <Row label="Show in menu bar">
+            <Toggle k="menuBar" label="Show in menu bar" />
+          </Row>
+          {isTauri && (
+            <Row label="Open at login">
+              <Switch
+                checked={atLogin}
+                label="Open at login"
+                onChange={(on) => {
+                  setAtLogin(on);
+                  setOpensAtLogin(on).catch((e) => {
+                    setAtLogin(!on);
+                    toast("Couldn't change this", { type: "error", description: String(e) });
+                  });
+                }}
+              />
+            </Row>
+          )}
+        </Card>
+      </Section>
+      <Section title="Notifications">
+        <Card>
+          <Row label="Notify me" hint="When a reply or a question comes while you are elsewhere">
+            <Button 
+              onClick={async () => {
+                if (!(await notify("Ownbot", "Notifications look like this.")))
+                  toast("Notifications are off for Ownbot", { type: "error", description: "Turn them on in System Settings, under Notifications." });
+              }}
+            >Try it</Button>
+            <Toggle k="notifications" label="Notify me" />
+          </Row>
+          <Row label="Sound">
+            <Select
+              label="Notification sound"
+              value={["none", "chime", "pop"].includes(sound) ? sound : "tick"}
+              onChange={setSound}
+              options={[
+                { value: "none", label: "None" },
+                { value: "tick", label: "Tick" },
+                { value: "chime", label: "Chime" },
+                { value: "pop", label: "Pop" },
+              ]}
+            />
           </Row>
         </Card>
       </Section>

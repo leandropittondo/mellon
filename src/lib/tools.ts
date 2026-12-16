@@ -4,10 +4,12 @@ import { botStore, updateBot } from "./app";
 import { chartPage, readChart } from "./chart";
 import { chats, searchChats, updateMessage } from "./chats";
 import { runComputerTask, readTask } from "./computer";
+import { notify } from "./desktop";
 import { readAttachment } from "./files";
 import { addToLibrary, FILE_TYPES, library } from "./library";
 import { askInChat, readQuestion } from "./questions";
 import type { StatusText } from "./status";
+import { isOnScreen } from "./view";
 
 // What a Bot can do besides talking. The list is the same for every Bot and
 // every reply: the model's saved reasoning is valid only with the same tools,
@@ -115,10 +117,11 @@ const LIST: Tool[] = [
       },
     },
     required: ["title", "fields"],
-    run: async (i, { chatId, messageId, signal, onStep, say }) => {
+    run: async (i, { botId, chatId, messageId, signal, onStep, say }) => {
       const q = readQuestion(i);
       if (typeof q === "string") return no(q);
       onStep({ kind: "asking", text: say.asking });
+      if (!isOnScreen(botId, chatId)) notify(`${botOf(botId)?.name ?? "Ownbot"} has a question`, q.title, chatId);
       const a = await askInChat(chatId, messageId, q, signal);
       if (a === null) return no("The user stopped without answering.");
       return yes(typeof a === "string" ? `The user wrote instead: ${a}` : `The user answered: ${JSON.stringify(a)}`);

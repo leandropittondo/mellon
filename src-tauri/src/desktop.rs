@@ -1,8 +1,76 @@
-// Files that leave Ownbot go to Downloads.
+// Ownbot as a Mac app that stays around: the menu bar icon and the window
+// that hides instead of ending the app.
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use base64::Engine;
-use tauri::{AppHandle, Manager};
+use tauri::image::Image;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+
+static KEEP_RUNNING: AtomicBool = AtomicBool::new(true);
+const TRAY: &str = "main";
+
+pub fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+pub fn setup(app: &AppHandle) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", "Open Ownbot", true, None::<&str>)?;
+    let chat = MenuItem::with_id(app, "new-chat", "New Chat", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Ownbot", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &chat, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let tray = TrayIconBuilder::with_id(TRAY)
+        .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
+        .tooltip("Ownbot")
+        .menu(&menu)
+        .on_menu_event(|app, e| match e.id.as_ref() {
+            "open" => show_main(app),
+            "new-chat" => {
+                show_main(app);
+                let _ = app.emit_to("main", "desktop:new-chat", ());
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .build(app)?;
+    // The interface turns it on once it has read the setting.
+    tray.set_visible(false)?;
+
+    // Opened at login, it starts in the menu bar.
+    if !std::env::args().any(|a| a == "--hidden") {
+        show_main(app);
+    }
+
+    if let Some(main) = app.get_webview_window("main") {
+        let window = main.clone();
+        main.on_window_event(move |e| {
+            if let WindowEvent::CloseRequested { api, .. } = e {
+                if KEEP_RUNNING.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                } else {
+                    window.app_handle().exit(0);
+                }
+            }
+        });
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn desktop_sync(app: AppHandle, menu_bar: bool, keep_running: bool) -> Result<(), String> {
+    KEEP_RUNNING.store(keep_running, Ordering::Relaxed);
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        tray.set_visible(menu_bar).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
 
 /// A name that is only a file name, whatever was asked for.
 fn file_name(name: &str) -> String {
