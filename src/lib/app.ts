@@ -31,7 +31,7 @@ export const prefs = createStore(
      * Kept so an old saved value can be found and moved. */
     apiKey: "",
   },
-  "ownbot:prefs",
+  "pronto:prefs",
 );
 
 export const botStore = createStore(
@@ -43,7 +43,7 @@ export const botStore = createStore(
     /** Folders in the list of Bots. A Bot sits in one folder at most. */
     sections: [] as Folder[],
   },
-  "ownbot:bots",
+  "pronto:bots",
 );
 
 export const ui = createStore({

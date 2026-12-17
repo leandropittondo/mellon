@@ -12,8 +12,8 @@ const MAX_PAGE = 20_000;
 
 // Runs in the page. Writes the page as text and keeps the numbered elements.
 function snapshot() {
-  const w = window as unknown as { __ownbot?: Element[] };
-  const refs: Element[] = (w.__ownbot = []);
+  const w = window as unknown as { __pronto?: Element[] };
+  const refs: Element[] = (w.__pronto = []);
   const out: string[] = [];
   let line = "";
   const end = () => {
@@ -95,7 +95,7 @@ function snapshot() {
 
 // Runs in the page: what an element is, before anything is done to it.
 function look(n: number) {
-  const e = (window as unknown as { __ownbot?: HTMLElement[] }).__ownbot?.[n - 1];
+  const e = (window as unknown as { __pronto?: HTMLElement[] }).__pronto?.[n - 1];
   if (!e?.isConnected) return null;
   const i = e as HTMLInputElement;
   const field = /^(input|textarea|select)$/i.test(e.tagName) || e.isContentEditable;
@@ -111,7 +111,7 @@ function look(n: number) {
 
 // Runs in the page.
 function click(n: number) {
-  const e = (window as unknown as { __ownbot: HTMLElement[] }).__ownbot[n - 1];
+  const e = (window as unknown as { __pronto: HTMLElement[] }).__pronto[n - 1];
   e.scrollIntoView({ block: "center" });
   e.focus();
   const { x, y, width, height } = e.getBoundingClientRect();
@@ -124,7 +124,7 @@ function click(n: number) {
 // Runs in the page. Frameworks notice a value only when the browser's own
 // setter puts it there.
 function fill(n: number, value: string) {
-  const e = (window as unknown as { __ownbot: HTMLElement[] }).__ownbot[n - 1];
+  const e = (window as unknown as { __pronto: HTMLElement[] }).__pronto[n - 1];
   e.scrollIntoView({ block: "center" });
   e.focus();
   if (e instanceof HTMLSelectElement) {
@@ -195,7 +195,7 @@ export async function useBrowser(
   { api, signal, onStep }: { api: Api | null; signal: AbortSignal; onStep: (line: StatusLine) => void },
 ): Promise<{ ok: boolean; result: string }> {
   const no = (result: string) => ({ ok: false, result });
-  if (!isTauri) return no("The browser works in the Ownbot desktop app only.");
+  if (!isTauri) return no("The browser works in the Pronto desktop app only.");
   const name = botStore.get().bots.find((b) => b.id === botId)?.name ?? "Bot";
   const host = (url: string) => {
     try {

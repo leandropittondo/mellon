@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with Ownbot. Code, docs, bug reports and ideas are all welcome.
+Thanks for helping with Pronto. Code, docs, bug reports and ideas are all welcome.
 
 ## Before you start
 
@@ -28,7 +28,7 @@ pnpm build
 
 ## Contributor License Agreement
 
-Before we can merge your first pull request, you need to accept our Contributor License Agreement. It lets The Four Acres, LLC distribute Ownbot, including the hosted version, and it commits us to always keep your contributions available under a free and open-source license.
+Before we can merge your first pull request, you need to accept our Contributor License Agreement. It lets The Four Acres, LLC distribute Pronto, including the hosted version, and it commits us to always keep your contributions available under a free and open-source license.
 
 - Contributing as an individual: [ICLA.md](ICLA.md).
 - Contributing for a company: [CCLA.md](CCLA.md).

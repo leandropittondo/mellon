@@ -256,7 +256,7 @@ export async function runComputerTask(
   { signal, stop, onStep }: { signal: AbortSignal; stop: () => void; onStep: (line: StatusLine) => void },
 ): Promise<{ ok: boolean; result: string }> {
   const no = (result: string) => ({ ok: false, result });
-  if (!isTauri) return no("Using apps works in the Ownbot desktop app only.");
+  if (!isTauri) return no("Using apps works in the Pronto desktop app only.");
   if (!prefs.get().computerUse) return no("The user turned off using apps on this Mac. They can turn it on in Settings, under Permissions.");
   if (running) return no("Another task is using the computer. Try again when it is done.");
   running = true;
@@ -265,11 +265,11 @@ export async function runComputerTask(
   try {
     const found = await call<AppInfo | null>("computer_find", { app });
     if (!found && app.toLowerCase() === "frontmost") return no("No other app has a window open.");
-    if (found?.blocked) return no(`Ownbot never uses ${found.name}: it holds passwords or system settings.`);
+    if (found?.blocked) return no(`Pronto never uses ${found.name}: it holds passwords or system settings.`);
     if (!(await call<boolean>("screen_access", { prompt: true })))
-      return no("macOS doesn't let Ownbot see the screen yet. The user has to turn it on in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen Ownbot.");
+      return no("macOS doesn't let Pronto see the screen yet. The user has to turn it on in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen Pronto.");
     if (control && !(await call<boolean>("picker_access", { prompt: true })))
-      return no("macOS doesn't let Ownbot control apps yet. The user has to turn it on in System Settings, Privacy & Security, Accessibility.");
+      return no("macOS doesn't let Pronto control apps yet. The user has to turn it on in System Settings, Privacy & Security, Accessibility.");
 
     const name = found?.name ?? app;
     onStep((say) => say.waiting);
@@ -469,7 +469,7 @@ async function step(
     const ok = await ask({ title, detail, allow: "Allow", image }, signal);
     if (signal.aborted) throw new Error("Stopped by the user.");
     if (!ok) throw new Error("The user said no to this. Don't try to do it another way.");
-    // Asking put Ownbot in front; the real pointer needs the app there.
+    // Asking put Pronto in front; the real pointer needs the app there.
     if (state.front) await call("computer_front");
     onStep((say) => say.using(app.name));
   };

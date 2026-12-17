@@ -54,7 +54,7 @@ export function goTo(chatId: string, messageId?: string) {
   if (!chat) return;
   selectBot(chat.botId);
   openChat(chat.botId, chatId);
-  if (messageId) setTimeout(() => window.dispatchEvent(new CustomEvent("ownbot:show-message", { detail: messageId })), 60);
+  if (messageId) setTimeout(() => window.dispatchEvent(new CustomEvent("pronto:show-message", { detail: messageId })), 60);
 }
 
 /** Closing the tab on screen moves to its neighbour, or to a new chat. */

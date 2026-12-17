@@ -1,5 +1,5 @@
 // Replies through the person's own Claude Code program, signed in with their
-// own Claude plan. Ownbot never sees or stores that sign-in: it runs the
+// own Claude plan. Pronto never sees or stores that sign-in: it runs the
 // unmodified `claude` binary and reads its output.
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -105,22 +105,22 @@ pub async fn claude_run(
     on_call: Channel<serde_json::Value>,
 ) -> Result<i32, String> {
     let bin = find_claude().ok_or("Claude Code is not installed")?;
-    // Sessions live in Ownbot's own folder, so no project's CLAUDE.md applies.
+    // Sessions live in Pronto's own folder, so no project's CLAUDE.md applies.
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("claude");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut servers = serde_json::Map::new();
     let mut allowed = vec![];
     if !args.job {
-        servers.insert("ownbot".into(), serde_json::json!({ "command": me, "args": ["--ownbot-memory-mcp"] }));
-        allowed.extend(["WebSearch", "WebFetch", "mcp__ownbot__remember", "mcp__ownbot__forget"]);
+        servers.insert("pronto".into(), serde_json::json!({ "command": me, "args": ["--pronto-memory-mcp"] }));
+        allowed.extend(["WebSearch", "WebFetch", "mcp__pronto__remember", "mcp__pronto__forget"]);
     }
     #[cfg(unix)]
     let _bridge = if args.tools.is_empty() {
         None
     } else {
         let b = app.state::<crate::bridge::Bridges>().open(&args.run_id, args.tools.into(), on_call)?;
-        servers.insert("mac".into(), serde_json::json!({ "command": me, "args": ["--ownbot-bridge", b.path] }));
+        servers.insert("mac".into(), serde_json::json!({ "command": me, "args": ["--pronto-bridge", b.path] }));
         allowed.push("mcp__mac");
         Some(b)
     };
@@ -135,7 +135,7 @@ pub async fn claude_run(
         .args(["-p", "--input-format", "stream-json"])
         .args(["--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .args(["--system-prompt", &args.system])
-        // Only web search and fetch from Claude Code, plus Ownbot's memory.
+        // Only web search and fetch from Claude Code, plus Pronto's memory.
         .args(["--tools", if args.job { "" } else { "WebSearch,WebFetch" }])
         .args(["--allowedTools", &allowed.join(",")])
         .args(["--permission-mode", "dontAsk"])
@@ -146,7 +146,7 @@ pub async fn claude_run(
         // A tool can wait minutes for the person's OK.
         .env("MCP_TOOL_TIMEOUT", "7200000")
         .env("ENABLE_TOOL_SEARCH", "false")
-        .env("CLAUDE_CODE_ENTRYPOINT", "ownbot")
+        .env("CLAUDE_CODE_ENTRYPOINT", "pronto")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -222,7 +222,7 @@ pub fn mcp_basics(method: &str, msg: &serde_json::Value, tools: &serde_json::Val
         "initialize" => Some(serde_json::json!({
             "protocolVersion": msg.pointer("/params/protocolVersion").cloned().unwrap_or("2025-06-18".into()),
             "capabilities": { "tools": {} },
-            "serverInfo": { "name": "ownbot", "version": "0.1.0" }
+            "serverInfo": { "name": "pronto", "version": "0.1.0" }
         })),
         "tools/list" => Some(serde_json::json!({ "tools": tools })),
         "ping" => Some(serde_json::json!({})),
@@ -230,7 +230,7 @@ pub fn mcp_basics(method: &str, msg: &serde_json::Value, tools: &serde_json::Val
     }
 }
 
-/// `ownbot --ownbot-memory-mcp`: a minimal MCP server over stdio that Claude
+/// `pronto --pronto-memory-mcp`: a minimal MCP server over stdio that Claude
 /// Code starts for each turn. It only acknowledges; the app reads each call
 /// from the turn's output and changes the Bot's memory itself.
 pub fn memory_mcp_server() {

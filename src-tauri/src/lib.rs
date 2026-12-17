@@ -13,23 +13,23 @@ mod picker;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut args = std::env::args();
-    if args.any(|a| a == "--ownbot-save-key") {
+    if args.any(|a| a == "--pronto-save-key") {
         keychain::save_from_stdin(args.next().unwrap_or_default());
         return;
     }
-    // Claude Code starts this same binary as Ownbot's memory server.
-    if std::env::args().any(|a| a == "--ownbot-memory-mcp") {
+    // Claude Code starts this same binary as Pronto's memory server.
+    if std::env::args().any(|a| a == "--pronto-memory-mcp") {
         claude::memory_mcp_server();
         return;
     }
     // ...and as the way to the tools that run in the app.
     #[cfg(unix)]
-    if let Some(path) = std::env::args_os().skip_while(|a| a != "--ownbot-bridge").nth(1) {
+    if let Some(path) = std::env::args_os().skip_while(|a| a != "--pronto-bridge").nth(1) {
         bridge::relay(path.as_ref());
         return;
     }
     let builder = tauri::Builder::default()
-        // Opening Ownbot again brings back the one that is running.
+        // Opening Pronto again brings back the one that is running.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| desktop::show_main(app)));
     #[cfg(unix)]
     let builder = builder.manage(bridge::Bridges::default());

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export type ThemePref = "system" | "light" | "dark";
 
-const KEY = "ownbot:theme";
+const KEY = "pronto:theme";
 const media = window.matchMedia("(prefers-color-scheme: dark)");
 const listeners = new Set<() => void>();
 

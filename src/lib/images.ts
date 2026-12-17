@@ -4,7 +4,7 @@ import type { Attachment, Chat } from "./bots";
 // user, and the files the Bots make. Each is kept once, by its id, in
 // IndexedDB. Images are kept at the size the model sees.
 
-const DB = "ownbot";
+const DB = "pronto";
 const STORE = "images";
 
 // With at most 20 images in a request, 2000px stays inside the API's limits and

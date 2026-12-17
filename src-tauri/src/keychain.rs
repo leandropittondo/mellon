@@ -5,13 +5,13 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 
 use keyring::{Entry, Error};
 
-const SERVICE: &str = "com.ownbot.desktop";
+const SERVICE: &str = "run.pronto.desktop";
 
 fn entry(provider: &str) -> Result<Entry, String> {
     let account = match provider {
         "openrouter" => "openrouter-api-key",
         "anthropic" => "anthropic-api-key",
-        // What an app connected to Ownbot gave to sign in with.
+        // What an app connected to Pronto gave to sign in with.
         app if app.starts_with("app-") => app,
         _ => return Err("Unknown provider".into()),
     };
@@ -80,7 +80,7 @@ pub fn api_key_delete(provider: String) -> Result<(), String> {
     }
 }
 
-/// `ownbot --ownbot-save-key <provider>`: saves a key read from stdin, so it
+/// `pronto --pronto-save-key <provider>`: saves a key read from stdin, so it
 /// never shows up in the command line.
 pub fn save_from_stdin(provider: String) {
     let mut key = String::new();

@@ -29,7 +29,7 @@ impl Bridges {
     pub fn open(&self, run_id: &str, tools: Value, on_call: Channel<Value>) -> Result<Bridge, String> {
         // Short, because socket paths are limited to about 100 bytes.
         let id: String = run_id.chars().filter(char::is_ascii_alphanumeric).take(20).collect();
-        let path = std::env::temp_dir().join(format!("ownbot-{id}"));
+        let path = std::env::temp_dir().join(format!("pronto-{id}"));
         let listener = UnixListener::bind(&path).map_err(|e| e.to_string())?;
         let bridge = Bridge { path: path.clone(), run_id: run_id.into(), bridges: self.clone() };
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
@@ -104,7 +104,7 @@ pub async fn claude_answer(
         .map_err(|e| e.to_string())
 }
 
-/// `ownbot --ownbot-bridge <socket>`: passes lines between Claude Code and the app.
+/// `pronto --pronto-bridge <socket>`: passes lines between Claude Code and the app.
 pub fn relay(path: &Path) {
     let Ok(stream) = UnixStream::connect(path) else { return };
     let Ok(mut to_app) = stream.try_clone() else { return };

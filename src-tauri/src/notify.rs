@@ -1,5 +1,5 @@
 // Notifications. On macOS straight through the system's API, which the Tauri
-// plugin doesn't use: so a click opens the chat, and Ownbot knows when the
+// plugin doesn't use: so a click opens the chat, and Pronto knows when the
 // person doesn't allow them.
 use tauri::AppHandle;
 
@@ -19,14 +19,14 @@ mod mac {
     define_class!(
         // SAFETY: NSObject has no rules for its subclasses, and this has no Drop.
         #[unsafe(super(NSObject))]
-        #[name = "OwnbotNotifications"]
+        #[name = "ProntoNotifications"]
         #[ivars = AppHandle]
         struct Delegate;
 
         unsafe impl NSObjectProtocol for Delegate {}
 
         unsafe impl UNUserNotificationCenterDelegate for Delegate {
-            // Ownbot may be in front, with another chat open.
+            // Pronto may be in front, with another chat open.
             #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
             fn will_present(
                 &self,

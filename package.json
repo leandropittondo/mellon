@@ -1,8 +1,8 @@
 {
-  "name": "ownbot",
+  "name": "pronto",
   "private": true,
   "version": "0.1.0",
-  "description": "Ownbot: AI teammates you own",
+  "description": "Pronto: AI teammates you own",
   "type": "module",
   "scripts": {
     "dev": "vite",

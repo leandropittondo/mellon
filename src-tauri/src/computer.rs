@@ -21,7 +21,7 @@ pub struct AppInfo {
     pub name: String,
     pub bundle: String,
     pub pid: i32,
-    /// Never seen or controlled: Ownbot itself, passwords, system settings.
+    /// Never seen or controlled: Pronto itself, passwords, system settings.
     pub blocked: bool,
 }
 
@@ -124,7 +124,7 @@ pub async fn computer_find(app: String) -> Result<Option<AppInfo>, String> {
 pub async fn computer_start(c: State<'_, Control>, app: String, pid: Option<i32>, control: bool) -> Result<AppInfo, String> {
     let info = blocking(move || imp::open(&app, pid)).await?;
     if info.blocked {
-        return Err(format!("Ownbot never uses {}.", info.name));
+        return Err(format!("Pronto never uses {}.", info.name));
     }
     let next = Session { pid: info.pid, control, front: false, shot: None, at: None, stop: Arc::default() };
     if let Some(old) = c.0.lock().unwrap().replace(next) {
@@ -217,7 +217,7 @@ fn to_screen(s: &Session, x: f64, y: f64) -> Result<(f64, f64), String> {
 /// passwords or change the security of the Mac.
 fn is_blocked(bundle: &str) -> bool {
     const BLOCKED: [&str; 13] = [
-        "com.ownbot",
+        "run.pronto",
         "com.apple.keychainaccess",
         "com.apple.passwords",
         "com.apple.systempreferences",
@@ -843,7 +843,7 @@ mod imp {
         }
 
         /// Keys always go to the app's process, also in front: a real Esc would
-        /// trigger Ownbot's own stop shortcut.
+        /// trigger Pronto's own stop shortcut.
         fn key(&self, code: u16, chars: Option<&str>) -> Result<(), String> {
             for down in [true, false] {
                 let ev = CGEvent::new_keyboard_event(self.source.clone(), code, down).map_err(|_| "No key event.")?;
@@ -1070,7 +1070,7 @@ mod tests {
 
     #[test]
     fn blocked() {
-        assert!(is_blocked("com.1password.1password") && is_blocked("com.apple.Passwords") && is_blocked("com.ownbot.desktop"));
+        assert!(is_blocked("com.1password.1password") && is_blocked("com.apple.Passwords") && is_blocked("run.pronto.desktop"));
         assert!(!is_blocked("com.apple.Notes"));
     }
 }

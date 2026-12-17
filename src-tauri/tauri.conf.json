@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Ownbot",
+  "productName": "Pronto",
   "version": "0.1.0",
-  "identifier": "com.ownbot.desktop",
+  "identifier": "run.pronto.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Ownbot",
+        "title": "Pronto",
         "width": 1040,
         "height": 760,
         "minWidth": 720,

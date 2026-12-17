@@ -13,7 +13,7 @@ pub struct Db(Mutex<Option<Connection>>);
 fn open(app: &AppHandle) -> Result<Connection, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = dir.join("ownbot.db");
+    let path = dir.join("pronto.db");
     let db = Connection::open(&path).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {

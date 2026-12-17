@@ -8,10 +8,10 @@ Include what you found, how to reproduce it and what an attacker could do with i
 
 ## Scope
 
-- This repository: the Ownbot desktop app and its build and release files.
-- Official Ownbot releases and the hosted Ownbot service.
+- This repository: the Pronto desktop app and its build and release files.
+- Official Pronto releases and the hosted Pronto service.
 
-Out of scope: vulnerabilities in third-party dependencies with no exploitable use in Ownbot, and issues that need physical access to a machine the attacker already controls.
+Out of scope: vulnerabilities in third-party dependencies with no exploitable use in Pronto, and issues that need physical access to a machine the attacker already controls.
 
 ## Supported versions
 

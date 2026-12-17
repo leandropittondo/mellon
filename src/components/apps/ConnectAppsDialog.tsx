@@ -311,7 +311,7 @@ function AppDetail({ app, botId, onBack }: { app: App | null; botId: string | nu
             {!app && input("token", "Access token", { type: "password", placeholder: "Only if it doesn't have a sign-in page" })}
             {needsClient && (
               <p className="selectable m-0 rounded-xl bg-secondary px-3.5 py-3 text-x14 leading-[20px] text-ink-secondary">
-                This service only lets in apps it has registered. Ask it for an OAuth client ID for Ownbot, with the redirect address <span className="break-all text-ink">{REDIRECT}</span>, and add it here.
+                This service only lets in apps it has registered. Ask it for an OAuth client ID for Pronto, with the redirect address <span className="break-all text-ink">{REDIRECT}</span>, and add it here.
               </p>
             )}
             {(app?.auth === "client" || needsClient) && input("clientId", "Client ID")}

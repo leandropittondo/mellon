@@ -1,7 +1,7 @@
 import { prefs } from "./app";
 import { call, isMainWindow, isTauri } from "./tauri";
 
-// Ownbot as a Mac app: notifications, the menu bar icon, and opening at login.
+// Pronto as a Mac app: notifications, the menu bar icon, and opening at login.
 
 /** Tells the person something while they are elsewhere. A click opens the chat.
  * False when they turned it off in the system. */

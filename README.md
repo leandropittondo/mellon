@@ -1,4 +1,4 @@
-# Ownbot
+# Pronto
 
 AI teammates you own.
 

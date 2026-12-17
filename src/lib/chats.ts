@@ -37,7 +37,7 @@ function settled(saved: Chat): Chat {
   };
 }
 
-const OLD_KEY = "ownbot:chats";
+const OLD_KEY = "pronto:chats";
 
 /** Chats used to be in the web view's storage. They move to the database once,
  * and leave the old place only after the copy was read back. */

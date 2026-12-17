@@ -3,7 +3,7 @@ import type { ImageBlock } from "./images";
 import { isTauri } from "./tauri";
 
 // Replies through the person's own Claude Code, signed in with their Claude
-// plan. The desktop side runs the unmodified `claude` program; Ownbot only reads
+// plan. The desktop side runs the unmodified `claude` program; Pronto only reads
 // its output and never touches the sign-in.
 
 
@@ -22,7 +22,7 @@ export async function claudeStatus(): Promise<ClaudeStatus | null> {
   return invoke<ClaudeStatus>("claude_status");
 }
 
-/** One line of Claude Code's stream-json output, the parts Ownbot reads. */
+/** One line of Claude Code's stream-json output, the parts Pronto reads. */
 export type ClaudeEvent = {
   type: string;
   subtype?: string;

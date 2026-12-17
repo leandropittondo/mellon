@@ -18,7 +18,7 @@ export type Bot = {
 export const bots: Bot[] = [
   {
     id: "own",
-    name: "Ownbot",
+    name: "Pronto",
     accent: "var(--c-ink)",
     accentText: "var(--c-on-ink)",
     shape: 0,

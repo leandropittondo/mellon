@@ -17,9 +17,9 @@ export async function startPick() {
   const { invoke } = await import("@tauri-apps/api/core");
   // Without it macOS captures only the wallpaper.
   if (!(await invoke<boolean>("screen_access", { prompt: true }))) {
-    toast("Allow Ownbot to record the screen", {
+    toast("Allow Pronto to record the screen", {
       type: "error",
-      description: "Turn it on in System Settings, Privacy & Security, then reopen Ownbot.",
+      description: "Turn it on in System Settings, Privacy & Security, then reopen Pronto.",
     });
     return;
   }

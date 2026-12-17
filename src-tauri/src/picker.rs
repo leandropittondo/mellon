@@ -21,7 +21,7 @@ pub fn picker_access(prompt: bool) -> bool {
     imp::ax_trusted(prompt)
 }
 
-/// Whether macOS lets Ownbot capture other apps' windows. With `prompt`, asks
+/// Whether macOS lets Pronto capture other apps' windows. With `prompt`, asks
 /// for it when it is off.
 #[tauri::command]
 pub fn screen_access(prompt: bool) -> bool {
@@ -39,7 +39,7 @@ pub async fn capture_region(x: f64, y: f64, w: f64, h: f64) -> Result<String, St
     if w < 1.0 || h < 1.0 {
         return Err("empty region".into());
     }
-    let path = std::env::temp_dir().join(format!("ownbot-pick-{}.png", std::process::id()));
+    let path = std::env::temp_dir().join(format!("pronto-pick-{}.png", std::process::id()));
     let status = std::process::Command::new("/usr/sbin/screencapture")
         .args([
             "-x",

@@ -165,7 +165,7 @@ export function ChartCard({ a, onOpen }: { a: Attachment; onOpen: () => void }) 
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const fit = (e: MessageEvent) => {
-      const h = (e.data as { ownbotHeight?: unknown } | null)?.ownbotHeight;
+      const h = (e.data as { prontoHeight?: unknown } | null)?.prontoHeight;
       if (e.source === frame.current?.contentWindow && typeof h === "number") setHeight(Math.min(900, Math.max(120, h)));
     };
     window.addEventListener("message", fit);

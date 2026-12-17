@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 static TURN: AtomicU64 = AtomicU64::new(0);
 
-const PAGE: &str = "<!doctype html><meta charset=utf-8><title>Ownbot</title><body style=\"font:16px system-ui;display:grid;place-items:center;height:90vh\"><p>You can close this tab and go back to Ownbot.</p>";
+const PAGE: &str = "<!doctype html><meta charset=utf-8><title>Pronto</title><body style=\"font:16px system-ui;display:grid;place-items:center;height:90vh\"><p>You can close this tab and go back to Pronto.</p>";
 
 /// Waits for the browser to come back and returns the query of that address.
 /// A new call ends the one before it.

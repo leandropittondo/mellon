@@ -299,7 +299,7 @@ function Memory({ bot }: { bot: Bot }) {
       </Card>
       {!items.length && (
         <p className="m-0 mt-2 px-3.5 text-x13 text-ink-tertiary">
-          For example: I work in UTC-3, keep replies short, my main project is Ownbot
+          For example: I work in UTC-3, keep replies short, my main project is Pronto
         </p>
       )}
     </Section>
