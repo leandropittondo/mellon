@@ -28,7 +28,7 @@ keyring = { version = "3", features = ["apple-native", "windows-native"] }
 tauri-plugin-http = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
