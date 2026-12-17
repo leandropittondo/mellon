@@ -10,6 +10,10 @@ Mellon is a desktop app for your Mac. You chat with Bots that remember you and y
 
 You bring the AI. Mellon works with your own OpenRouter key, your Claude plan or your Anthropic API key, and keeps your chats on your Mac.
 
+<p align="center">
+  <img src=".github/assets/home.png" width="800" alt="Mellon with its starter Bots">
+</p>
+
 ## What it does
 
 - **Talk from any app.** Hold <kbd>⌃</kbd> <kbd>Space</kbd> anywhere, say "reply to this email saying I'll be late", and watch the Bot do it on screen. Simple commands such as "undo" or "scroll down" run at once, without the AI. Press <kbd>Esc</kbd> to stop it.
@@ -37,6 +41,11 @@ pnpm tauri dev
 To build the app itself, run `pnpm tauri build`. It ends up in `src-tauri/target/release/bundle/macos/`.
 
 The first time Mellon opens, a short guide helps you choose the AI and explains each macOS permission before macOS asks for it.
+
+<p align="center">
+  <img src=".github/assets/welcome.png" width="400" alt="The welcome guide">
+  <img src=".github/assets/permissions.png" width="400" alt="Each macOS permission, explained before macOS asks">
+</p>
 
 ## Choose the AI
 
