@@ -24,11 +24,13 @@ import { Card, Row } from "./settings/parts";
 import { Button } from "./ui/Button";
 import { Kbd, Switch } from "./ui/Controls";
 import { Dialog } from "./ui/Dialog";
+import { ToastProvider } from "./ui/Toast";
 
 // The first time Pronto opens: who it is, the AI that replies, then each macOS
 // permission explained before macOS asks for it, so no system prompt comes as a
-// surprise. It opens again from Settings, Permissions. Its step is saved, because turning on
-// Screen Recording needs Pronto to reopen.
+// surprise. On the first launch it fills the window and Pronto starts after it;
+// later it opens over the app from Settings, Permissions. Its step is saved,
+// because turning on Screen Recording needs Pronto to reopen.
 
 type State = "granted" | "ask" | "denied";
 type Which = "notifications" | "voice" | "accessibility" | "screen";
@@ -64,15 +66,45 @@ const ASKS: { id: Which; icon: ReactNode; title: string; why: string }[] = [
 
 const PRONTO = bots[0];
 
+/** Reopened from Settings, Permissions, over the app. */
 export function Onboarding() {
   const onboarded = useStore(prefs, (s) => s.onboarded);
-  const step = useStore(prefs, (s) => s.onboardStep);
   if (!isTauri) return null;
-  const done = () => prefs.set({ onboarded: true, onboardStep: 0 });
+  return (
+    <Dialog open={!onboarded} onOpenChange={(o) => !o && finish()} size="lg">
+      <Base.Title className="sr-only">Welcome to Pronto</Base.Title>
+      <Guide onDone={finish} />
+    </Dialog>
+  );
+}
+
+/** The first launch: the guide fills the window, and Pronto starts after it. */
+export function FirstRun({ onDone }: { onDone: () => void }) {
+  const end = () => {
+    finish();
+    onDone();
+  };
+  return (
+    <ToastProvider>
+      <div className="flex h-full flex-col bg-pane">
+        <div data-tauri-drag-region className="h-11 shrink-0" />
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 pb-11">
+          <div className="relative w-full max-w-[600px]">
+            <Guide onDone={end} />
+          </div>
+        </div>
+      </div>
+    </ToastProvider>
+  );
+}
+
+const finish = () => prefs.set({ onboarded: true, onboardStep: 0 });
+
+function Guide({ onDone }: { onDone: () => void }) {
+  const step = useStore(prefs, (s) => s.onboardStep);
   const go = (n: number) => prefs.set({ onboardStep: n });
   return (
-    <Dialog open={!onboarded} onOpenChange={(o) => !o && done()} size="lg">
-      <Base.Title className="sr-only">Welcome to Pronto</Base.Title>
+    <>
       {step > 0 && (
         <button
           aria-label="Back"
@@ -102,10 +134,10 @@ export function Onboarding() {
           {step === 0 && <Welcome onNext={() => go(1)} />}
           {step === 1 && <Replies onNext={() => go(2)} />}
           {step === 2 && <Permissions onNext={() => go(3)} />}
-          {step >= 3 && <Ready onDone={done} />}
+          {step >= 3 && <Ready onDone={onDone} />}
         </motion.div>
       </AnimatePresence>
-    </Dialog>
+    </>
   );
 }
 

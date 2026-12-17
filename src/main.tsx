@@ -13,6 +13,8 @@ import { Picker } from "./components/tools/Picker";
 import { ComputerHud, hudText } from "./components/tools/ComputerUse";
 import { Overlay, overlayName } from "./components/tools/TalkOverlay";
 import { Button } from "./components/ui/Button";
+import { FirstRun } from "./components/Onboarding";
+import { prefs } from "./lib/app";
 import { loadChats } from "./lib/chats";
 import { connections } from "./lib/connections";
 import { initDesktop } from "./lib/desktop";
@@ -35,6 +37,8 @@ else if (isPickerWindow) show(<Picker />);
 else void start();
 
 async function start() {
+  // The first time, the welcome guide comes before anything else starts.
+  if (isTauri && isMainWindow && !prefs.get().onboarded) await new Promise<void>((done) => show(<FirstRun onDone={done} />));
   initGlobalShortcut();
   initMascotIdle();
   try {
