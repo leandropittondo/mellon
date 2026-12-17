@@ -12,15 +12,13 @@ import {
 // Every avatar has a screen for a face; they differ by silhouette (body) and
 // by what grows on top (crown, in leaf color). The screen sits at x 6.6-25.4,
 // y 14.6-25, so every body covers that area.
-const DROP = (
-  <path transform="translate(-2.48 -2.66) scale(.44)" d="M42 14c16 11 28 23 28 37a28 28 0 0 1-56 0c0-14 12-26 28-37z" />
-);
+const MOCHI = <path d="M16 7.6C25.6 7.6 30 12.8 30 20.6 30 27.6 25 31.2 16 31.2S2 27.6 2 20.6C2 12.8 6.4 7.6 16 7.6z" />;
 const ROUND = <circle cx="16" cy="19.8" r="12.3" />;
 // `base`: where the crown meets the body; it sways from there.
 // `still`: the crown doesn't sway (a hat, not a plant).
 const VARIANTS: { body: React.ReactNode; crown?: React.ReactNode; base?: number; still?: boolean }[] = [
-  // Sprout: the seed pod with a leaf.
-  { body: DROP, crown: <path d="M16 4c.3-2.6 2.3-4 5-4-.3 2.6-2.3 4-5 4z" /> },
+  // Mochi: a soft, wide body with nothing on top.
+  { body: MOCHI },
   // Bloom: a round pod with a small flower.
   {
     body: ROUND,

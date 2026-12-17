@@ -25,9 +25,7 @@
   </defs>
   <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tile)" filter="url(#drop)"/>
   <ellipse cx="512" cy="800" rx="200" ry="26" fill="#1a0f5c" opacity="0.4" filter="url(#soft)"/>
-  <path d="M512 262c6-64 54-100 122-98-6 66-54 100-122 98z" fill="#4fd18b"/>
-  <path d="M512 262c-4-38-30-60-70-62 4 38 30 60 70 62z" fill="#3fb877"/>
-  <path transform="translate(159.2 132.4) scale(8.4)" d="M42 14c16 11 28 23 28 37a28 28 0 0 1-56 0c0-14 12-26 28-37z" fill="url(#pod)"/>
+  <path transform="translate(206.5 183.2) scale(19.09)" d="M16 7.6C25.6 7.6 30 12.8 30 20.6 30 27.6 25 31.2 16 31.2S2 27.6 2 20.6C2 12.8 6.4 7.6 16 7.6z" fill="url(#pod)"/>
   <rect x="356" y="482" width="312" height="164" rx="82" fill="#1b1638"/>
   <g fill="#d9d0ff" filter="url(#glow)">
     <circle cx="452" cy="564" r="31"/>
