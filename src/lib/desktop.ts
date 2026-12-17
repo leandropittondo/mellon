@@ -1,4 +1,4 @@
-import { prefs } from "./app";
+import { prefs, ui } from "./app";
 import { call, isMainWindow, isTauri } from "./tauri";
 
 // Pronto as a Mac app: notifications, the menu bar icon, and opening at login.
@@ -36,6 +36,7 @@ export async function initDesktop({ tick, newChat, openChat }: { tick: () => voi
   const { listen } = await import("@tauri-apps/api/event");
   await listen("desktop:tick", tick);
   await listen("desktop:new-chat", newChat);
+  await listen("desktop:summon", () => ui.set({ quickAskOpen: true }));
   await listen<string>("desktop:open-chat", (e) => openChat(e.payload));
   let last = "";
   const sync = () => {

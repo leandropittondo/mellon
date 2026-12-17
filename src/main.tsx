@@ -11,6 +11,7 @@ import { initMascotIdle } from "./lib/mascot";
 import { isPickerWindow } from "./lib/picker";
 import { Picker } from "./components/tools/Picker";
 import { ComputerHud, hudText } from "./components/tools/ComputerUse";
+import { Overlay, overlayName } from "./components/tools/TalkOverlay";
 import { Button } from "./components/ui/Button";
 import { loadChats } from "./lib/chats";
 import { connections } from "./lib/connections";
@@ -19,6 +20,7 @@ import { library } from "./lib/library";
 import { routines, runDue } from "./lib/routines";
 import { finishBeforeClosing } from "./lib/runs";
 import { skills } from "./lib/skills";
+import { initTalk } from "./lib/talk";
 import { isMainWindow, isTauri } from "./lib/tauri";
 import { usage } from "./lib/usage";
 import { goTo, openChat, view } from "./lib/view";
@@ -28,6 +30,7 @@ const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement)
 const show = (what: React.ReactNode) => root.render(<React.StrictMode>{what}</React.StrictMode>);
 
 if (hudText) show(<ComputerHud />);
+else if (overlayName) show(<Overlay />);
 else if (isPickerWindow) show(<Picker />);
 else void start();
 
@@ -51,6 +54,7 @@ async function start() {
     },
     openChat: goTo,
   }).catch(console.error);
+  initTalk().catch(console.error);
   if (isTauri) finishBeforeClosing().catch(console.error);
   if (isMainWindow) runDue();
 }

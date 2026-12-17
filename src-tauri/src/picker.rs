@@ -175,7 +175,11 @@ pub(crate) mod imp {
     }
 
     pub(crate) unsafe fn pair(el: AXUIElementRef, name: &'static str, kind: u32) -> Option<(f64, f64)> {
-        let v = unsafe { attr(el, name) }?;
+        pair_of(&unsafe { attr(el, name) }?, kind)
+    }
+
+    /// The two numbers of a position or a size.
+    pub(crate) fn pair_of(v: &CFType, kind: u32) -> Option<(f64, f64)> {
         let mut p = Pair::default();
         (unsafe { AXValueGetValue(v.as_CFTypeRef(), kind, &mut p as *mut Pair as *mut c_void) } != 0).then_some((p.a, p.b))
     }

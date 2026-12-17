@@ -56,6 +56,27 @@ pub struct Capture {
     data: String,
     width: usize,
     height: usize,
+    /// Where it was on the screen, in points, and its pixels per point.
+    x: f64,
+    y: f64,
+    scale: f64,
+}
+
+/// Something in the app's windows, numbered for the model.
+#[derive(Serialize)]
+pub struct Listed {
+    role: String,
+    label: String,
+    /// What a text field or a checkbox holds. Never a password.
+    value: String,
+    enabled: bool,
+    /// In an open menu, sheet or dialog, on top of the rest.
+    on_top: bool,
+    /// Its centre and size, in pixels of the last capture.
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
 }
 
 #[derive(Serialize, Default)]
@@ -160,6 +181,36 @@ pub async fn computer_inspect(c: State<'_, Control>, point: Option<[f64; 2]>) ->
         Ok(imp::inspect(s.pid, at))
     })
     .await
+}
+
+/// The buttons, fields and texts in the last capture, what can be used first.
+#[tauri::command]
+pub async fn computer_elements(c: State<'_, Control>) -> Result<Vec<Listed>, String> {
+    let s = session(&c)?;
+    let shot = s.shot.ok_or("Take a screenshot first.")?;
+    blocking(move || Ok(imp::elements(s.pid, shot))).await
+}
+
+/// Opens a web address in the default browser, in the background, and returns
+/// the browser's name.
+#[tauri::command]
+pub async fn computer_open_url(url: String) -> Result<String, String> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("Only web addresses can be opened.".into());
+    }
+    blocking(move || imp::open_url(&url)).await
+}
+
+/// Gives the focus back to the app behind Pronto, once its window is hidden.
+#[tauri::command]
+pub async fn give_focus_back() -> Result<(), String> {
+    blocking(|| imp::find("frontmost").map_or(Ok(()), |a| imp::activate(a.pid))).await
+}
+
+/// Where the person's pointer is, in screen points from the top left.
+#[tauri::command]
+pub fn pointer_position() -> (f64, f64) {
+    imp::pointer()
 }
 
 #[tauri::command]
@@ -332,7 +383,7 @@ fn key_code(name: &str) -> Option<u16> {
 mod imp {
     use super::*;
     use crate::picker::imp::{
-        AX_OK, AXUIElementCopyElementAtPosition, AXUIElementCreateApplication, AXUIElementRef, attr, num, string, text,
+        AX_OK, AXUIElementCopyElementAtPosition, AXUIElementCreateApplication, AXUIElementRef, AX_VALUE_CGPOINT, AX_VALUE_CGSIZE, attr, num, pair_of, string, text,
     };
     use core_foundation::array::{CFArray, CFArrayRef};
     use core_foundation::base::{CFRelease, CFType, CFTypeRef, TCFType};
@@ -355,6 +406,7 @@ mod imp {
     };
     use foreign_types::ForeignType;
     use objc2_app_kit::{NSApplicationActivationOptions, NSApplicationActivationPolicy, NSRunningApplication, NSWorkspace};
+    use objc2_foundation::{NSString, NSURL};
     use std::time::{Duration, Instant};
 
     /// The model reads an app window well at this size; zoom covers small text.
@@ -369,6 +421,7 @@ mod imp {
         fn AXUIElementCopyActionNames(el: AXUIElementRef, out: *mut CFArrayRef) -> i32;
         fn AXUIElementSetAttributeValue(el: AXUIElementRef, attr: CFStringRef, value: CFTypeRef) -> i32;
         fn AXUIElementIsAttributeSettable(el: AXUIElementRef, attr: CFStringRef, out: *mut u8) -> i32;
+        fn AXUIElementCopyMultipleAttributeValues(el: AXUIElementRef, names: CFArrayRef, options: u32, out: *mut CFArrayRef) -> i32;
         fn AXUIElementSetMessagingTimeout(el: AXUIElementRef, seconds: f32) -> i32;
     }
 
@@ -584,7 +637,7 @@ mod imp {
         }
         let (pw, ph) = ((w * scale).round().max(1.0) as usize, (h * scale).round().max(1.0) as usize);
         let data = jpeg(&image, pw, ph)?;
-        Ok((Capture { data, width: pw, height: ph }, Shot { x, y, w, h, scale }))
+        Ok((Capture { data, width: pw, height: ph, x, y, scale }, Shot { x, y, w, h, scale }))
     }
 
     fn jpeg(image: &CGImage, w: usize, h: usize) -> Result<String, String> {
@@ -783,6 +836,154 @@ mod imp {
             let a: CFArray<CFType> = CFArray::wrap_under_get_rule(v.as_CFTypeRef() as CFArrayRef);
             a.iter().map(|c| c.clone()).collect()
         }
+    }
+
+    // The list of elements, after Freefall's element table (MIT): one walk of
+    // the windows in the capture, never into a password field.
+
+    const NAMES: [&str; 11] = [
+        "AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXValue", "AXEnabled", "AXPosition", "AXSize", "AXChildren",
+    ];
+    const MAX_LISTED: usize = 150;
+    const MAX_NODES: usize = 3000;
+    const MAX_WALK: Duration = Duration::from_millis(700);
+
+    /// Several attributes in one call: each call waits for the other app.
+    fn attrs(el: &CFType, names: &CFArray<CFString>) -> Option<Vec<CFType>> {
+        let mut out: CFArrayRef = std::ptr::null();
+        unsafe {
+            if AXUIElementCopyMultipleAttributeValues(el.as_CFTypeRef(), names.as_concrete_TypeRef(), 0, &mut out) != AX_OK || out.is_null() {
+                return None;
+            }
+            let a: CFArray<CFType> = CFArray::wrap_under_create_rule(out);
+            Some(a.iter().map(|v| v.clone()).collect())
+        }
+    }
+
+    struct Walk {
+        names: CFArray<CFString>,
+        shot: Shot,
+        until: Instant,
+        nodes: usize,
+        found: Vec<Listed>,
+    }
+
+    impl Walk {
+        fn visit(&mut self, el: &CFType, on_top: bool, depth: usize) {
+            self.nodes += 1;
+            if depth > 60 || self.nodes > MAX_NODES || Instant::now() > self.until {
+                return;
+            }
+            let Some(v) = attrs(el, &self.names).filter(|v| v.len() == NAMES.len()) else { return };
+            let s = |i: usize| v[i].downcast::<CFString>().map(|s| s.to_string()).unwrap_or_default();
+            let (role, subrole) = (s(0), s(1));
+            if role == "AXMenuBar" || role == "AXSecureTextField" || subrole == "AXSecureTextField" {
+                return;
+            }
+            let on_top = on_top
+                || matches!(role.as_str(), "AXMenu" | "AXPopover" | "AXSheet" | "AXDialog")
+                || matches!(subrole.as_str(), "AXDialog" | "AXSystemDialog" | "AXApplicationDialog" | "AXApplicationAlertDialog");
+            if let (Some((x, y)), Some((w, h))) = (pair_of(&v[8], AX_VALUE_CGPOINT), pair_of(&v[9], AX_VALUE_CGSIZE)) {
+                let shot = self.shot;
+                // Scrolled out of sight, with all it holds.
+                if w > 0.0 && h > 0.0 && (x >= shot.x + shot.w || y >= shot.y + shot.h || x + w <= shot.x || y + h <= shot.y) {
+                    return;
+                }
+                self.list(&role, &v, (x + w / 2.0, y + h / 2.0), (w, h), on_top);
+            }
+            if PRESSABLE.contains(&role.as_str()) && role != "AXMenuItem" && role != "AXPopUpButton" {
+                return;
+            }
+            if !v[10].instance_of::<CFArray>() {
+                return;
+            }
+            let kids: CFArray<CFType> = unsafe { CFArray::wrap_under_get_rule(v[10].as_CFTypeRef() as CFArrayRef) };
+            for k in kids.iter() {
+                self.visit(&k, on_top, depth + 1);
+            }
+        }
+
+        fn list(&mut self, role: &str, v: &[CFType], (cx, cy): (f64, f64), (w, h): (f64, f64), on_top: bool) {
+            let shot = self.shot;
+            let inside = cx >= shot.x && cy >= shot.y && cx < shot.x + shot.w && cy < shot.y + shot.h;
+            let usable = usable(role);
+            if w <= 1.0 || h <= 1.0 || !inside || !(usable || matches!(role, "AXStaticText" | "AXHeading" | "AXImage" | "AXRow" | "AXCell")) {
+                return;
+            }
+            let s = |i: usize| v[i].downcast::<CFString>().map(|s| s.to_string()).unwrap_or_default();
+            let short = |s: &str, n| s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(n).collect::<String>();
+            let value = s(6);
+            let mut label = (2..6).map(s).find(|t| !t.trim().is_empty()).unwrap_or_default();
+            let mut held = String::new();
+            if role == "AXStaticText" {
+                label = if label.is_empty() { value } else { label };
+            } else if usable {
+                held = match v[6].downcast::<CFNumber>().and_then(|n| n.to_i64()) {
+                    Some(n) => if n != 0 { "on".into() } else { "off".into() },
+                    None => value,
+                };
+            }
+            if label.trim().is_empty() && !matches!(role, "AXTextField" | "AXTextArea" | "AXComboBox" | "AXSearchField") {
+                return;
+            }
+            self.found.push(Listed {
+                role: role.trim_start_matches("AX").into(),
+                label: short(&label, 80),
+                value: ending(&held),
+                enabled: v[7].downcast::<CFBoolean>().is_none_or(|b| b == CFBoolean::true_value()),
+                on_top,
+                x: ((cx - shot.x) * shot.scale).round() as i32,
+                y: ((cy - shot.y) * shot.scale).round() as i32,
+                w: (w * shot.scale).round() as i32,
+                h: (h * shot.scale).round() as i32,
+            });
+        }
+    }
+
+    /// What a field holds, with its lines. Of a long text, the end: that is
+    /// where typing goes on.
+    fn ending(text: &str) -> String {
+        const MOST: usize = 300;
+        let text = text.trim_end_matches(' ');
+        match text.chars().count().checked_sub(MOST) {
+            Some(extra) if extra > 0 => format!("…{}", text.chars().skip(extra).collect::<String>()),
+            _ => text.into(),
+        }
+    }
+
+    fn usable(role: &str) -> bool {
+        PRESSABLE.contains(&role) || matches!(role, "AXTextField" | "AXTextArea" | "AXComboBox" | "AXSearchField" | "AXSlider" | "AXIncrementor" | "AXTab")
+    }
+
+    pub fn elements(pid: i32, shot: Shot) -> Vec<Listed> {
+        let names: Vec<CFString> = NAMES.iter().map(|n| CFString::from_static_string(n)).collect();
+        let mut w = Walk { names: CFArray::from_CFTypes(&names), shot, until: Instant::now() + MAX_WALK, nodes: 0, found: vec![] };
+        let app = app_element(pid);
+        for top in children(&app) {
+            w.visit(&top, false, 0);
+        }
+        // What is on top first, then what can be used, each in reading order.
+        let rank = |e: &Listed| (!e.on_top, !usable(&format!("AX{}", e.role)), !e.enabled, e.y / 12, e.x);
+        w.found.sort_by_key(rank);
+        w.found.dedup_by(|a, b| a.label == b.label && a.role == b.role && (a.x - b.x).abs() < 3 && (a.y - b.y).abs() < 3);
+        w.found.truncate(MAX_LISTED);
+        w.found
+    }
+
+    pub fn open_url(url: &str) -> Result<String, String> {
+        let address = NSURL::URLWithString(&NSString::from_str(url)).ok_or("That is not a web address.")?;
+        let app = NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&address).ok_or("No browser is set on this Mac.")?;
+        let path = app.path().map(|p| p.to_string()).unwrap_or_default();
+        let name = std::path::Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let done = std::process::Command::new("/usr/bin/open").args(["-g", "-a", &path, "--", url]).status();
+        if done.is_ok_and(|s| s.success()) { Ok(name) } else { Err("The browser did not open the address.".into()) }
+    }
+
+    pub fn pointer() -> (f64, f64) {
+        CGEventSource::new(CGEventSourceStateID::CombinedSessionState)
+            .and_then(CGEvent::new)
+            .map(|e| (e.location().x, e.location().y))
+            .unwrap_or_default()
     }
 
     // Input
@@ -1034,6 +1235,15 @@ mod imp {
     }
     pub fn menu(_: i32, _: &[String]) -> Result<(), String> {
         Err(ERR.into())
+    }
+    pub fn elements(_: i32, _: Shot) -> Vec<Listed> {
+        vec![]
+    }
+    pub fn open_url(_: &str) -> Result<String, String> {
+        Err(ERR.into())
+    }
+    pub fn pointer() -> (f64, f64) {
+        (0.0, 0.0)
     }
     pub fn act(_: &Session, _: Action) -> Result<Option<(f64, f64)>, String> {
         Err(ERR.into())

@@ -24,8 +24,9 @@ pub fn show_main(app: &AppHandle) {
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Pronto", true, None::<&str>)?;
     let chat = MenuItem::with_id(app, "new-chat", "New Chat", true, None::<&str>)?;
+    let summon = MenuItem::with_id(app, "summon", "Summon", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Pronto", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &chat, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &chat, &summon, &PredefinedMenuItem::separator(app)?, &quit])?;
     let tray = TrayIconBuilder::with_id(TRAY)
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .tooltip("Pronto")
@@ -35,6 +36,11 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             "new-chat" => {
                 show_main(app);
                 let _ = app.emit_to("main", "desktop:new-chat", ());
+            }
+            // The way in when another app has the shortcut.
+            "summon" => {
+                show_main(app);
+                let _ = app.emit_to("main", "desktop:summon", ());
             }
             "quit" => app.exit(0),
             _ => {}

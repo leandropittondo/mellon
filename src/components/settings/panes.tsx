@@ -17,6 +17,7 @@ import { Button } from "../ui/Button";
 import { Kbd, Select, Switch, TextInput } from "../ui/Controls";
 import { toast } from "../ui/Toast";
 import { Card, Row, Section } from "./parts";
+import { TalkSection } from "./TalkSection";
 
 type Prefs = ReturnType<typeof prefs.get>;
 function usePref<K extends keyof Prefs>(key: K) {
@@ -95,6 +96,7 @@ export function GeneralPane() {
           </Row>
         </Card>
       </Section>
+      <TalkSection />
       <Section title="In the background" footer="Routines run only while Pronto is open, with or without its window.">
         <Card>
           <Row label="Keep running when the window is closed" hint="Quit with ⌘Q">

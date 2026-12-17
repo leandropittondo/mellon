@@ -24,15 +24,16 @@ const MAX_ROUNDS = 50;
 const STOP_KEY = "Escape";
 const HALTED = "Not executed: an earlier computer action in this turn failed.";
 
-type AppInfo = { name: string; bundle: string; pid: number; blocked: boolean };
-type Capture = { data: string; width: number; height: number };
-type Element = { role: string; label: string; text: boolean; secure: boolean };
+export type AppInfo = { name: string; bundle: string; pid: number; blocked: boolean };
+/** `x`, `y` and `scale` say where it was on the screen. */
+export type Capture = { data: string; width: number; height: number; x: number; y: number; scale: number };
+export type Element = { role: string; label: string; text: boolean; secure: boolean };
 
 // What to ask about
 
-// Keys that only move around, edit text or undo.
+// Keys that only move around, edit text, open a tab, zoom or undo.
 const SAFE_KEY =
-  /^(tab|shift\+tab|escape|esc|((shift|alt|option|cmd|super|ctrl)\+)*(up|down|left|right|home|end|page_?up|page_?down)|(cmd|super)\+[acvxzfl]|(cmd|super)\+shift\+z)$/i;
+  /^(((ctrl|control|shift)\+)*tab|escape|esc|((shift|alt|option|cmd|super|ctrl)\+)*(up|down|left|right|home|end|page_?up|page_?down)|(cmd|super)\+[acvxzflt=-]|(cmd|super)\+shift\+z)$/i;
 
 const isPress = (e: Element) => !e.text && !/^AX(StaticText|Image|Row|Cell|Tab|ScrollArea|Window|Group|WebArea|Outline|Table|List)$/.test(e.role);
 
@@ -49,7 +50,7 @@ async function looksRisky(api: Api | null, action: string, image: BetaImageBlock
   }
 }
 
-const jpeg = (c: Capture): BetaImageBlockParam => ({
+export const jpeg = (c: Pick<Capture, "data">): BetaImageBlockParam => ({
   type: "image",
   source: { type: "base64", media_type: "image/jpeg", data: c.data },
 });
@@ -246,7 +247,8 @@ export function readTask(input: unknown): ComputerTask | null {
   return { app: i.app.trim(), task: i.task.trim(), control: i.mode === "control" };
 }
 
-let running = false;
+/** One task at a time has the computer, from the chat or from the voice. */
+export const computer = { busy: false };
 
 /** Runs one task and returns the report for the chat. */
 export async function runComputerTask(
@@ -258,8 +260,8 @@ export async function runComputerTask(
   const no = (result: string) => ({ ok: false, result });
   if (!isTauri) return no("Using apps works in the Pronto desktop app only.");
   if (!prefs.get().computerUse) return no("The user turned off using apps on this Mac. They can turn it on in Settings, under Permissions.");
-  if (running) return no("Another task is using the computer. Try again when it is done.");
-  running = true;
+  if (computer.busy) return no("Another task is using the computer. Try again when it is done.");
+  computer.busy = true;
   let close: (() => Promise<void>) | undefined;
   const end = () => void call("computer_stop");
   try {
@@ -302,7 +304,7 @@ export async function runComputerTask(
     signal.removeEventListener("abort", end);
     await call("computer_stop").catch(() => {});
     await close?.().catch(() => {});
-    running = false;
+    computer.busy = false;
   }
 }
 
@@ -423,12 +425,14 @@ async function loopWithPlan(
   return result || "Done.";
 }
 
-type TaskState = {
+export type TaskState = {
   /** What the person just approved through ask_user, so it isn't asked twice. */
   approved: string | null;
   front: boolean;
   /** The size of the latest screenshot, which coordinates refer to. */
   size: { width: number; height: number };
+  /** How long to wait after each action, in ms. */
+  settle?: number;
 };
 
 type Input = {
@@ -444,13 +448,14 @@ type Input = {
   action?: unknown;
 };
 
-const sleep = (ms: number, signal: AbortSignal) =>
+export const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     const t = setTimeout(resolve, ms);
     signal.addEventListener("abort", () => (clearTimeout(t), resolve()), { once: true });
   });
 
-async function step(
+/** Runs one action, after asking when it is hard to undo. */
+export async function step(
   api: Api | null,
   app: AppInfo,
   c: Pick<BetaToolUseBlock, "name" | "input">,
@@ -499,7 +504,7 @@ async function step(
   };
   const act = async (action: Record<string, unknown>) => {
     await call("computer_act", { action });
-    await sleep(350, signal);
+    await sleep(state.settle ?? 350, signal);
     return "OK";
   };
 

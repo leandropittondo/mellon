@@ -1,12 +1,15 @@
 import { Dialog as Base } from "@base-ui/react/dialog";
-import { ArrowUpIcon, CursorClickIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon, CursorClickIcon, DesktopIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { ui } from "../../lib/app";
 import type { Attachment, Bot } from "../../lib/bots";
 import { isTauri, startPick } from "../../lib/picker";
 import { useStore } from "../../lib/store";
+import { doOnScreen } from "../../lib/talk";
 import { BotAvatar } from "../BotAvatar";
 import { Kbd } from "../ui/Controls";
+import { call } from "../../lib/tauri";
+import { toast } from "../ui/Toast";
 
 // Summon: ⌥Space opens a floating field for the active Bot.
 // "Point" covers the screen with the picker; the capture comes back attached.
@@ -31,6 +34,19 @@ export function QuickAsk({
     setText("");
     ui.set({ pickAttachment: null });
     onOpenChange(false);
+  };
+
+  // In the app behind Pronto, as if it had been said with the keys held.
+  const doIt = async () => {
+    const what = text.trim();
+    if (!isTauri || !what || picked) return;
+    onOpenChange(false);
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().hide();
+    await call("give_focus_back").catch(() => {});
+    if (await doOnScreen(what).catch(() => false)) return setText("");
+    await getCurrentWindow().show();
+    toast("A Bot is already using the computer", { type: "error" });
   };
 
   return (
@@ -66,7 +82,7 @@ export function QuickAsk({
               autoFocus
               value={text}
               onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && send()}
+              onKeyDown={(e) => e.key === "Enter" && (e.metaKey ? doIt() : send())}
               placeholder={
                 picked ? "Ask about your selection" : `Ask ${bot.name} anything`
               }
@@ -97,8 +113,20 @@ export function QuickAsk({
               <CursorClickIcon size={13} />
               {picked ? "Pick again" : "Point at something on screen"}
             </button>
-            <span className="flex items-center gap-1 px-2">
-              <Kbd>↵</Kbd> to send
+            <span className="flex items-center gap-1">
+              <button
+                onClick={doIt}
+                disabled={!isTauri || !text.trim() || !!picked}
+                title="In the app you had in front"
+                className="flex h-7 items-center gap-1.5 rounded-full px-2 transition-colors duration-[120ms] hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+              >
+                <DesktopIcon size={13} />
+                Do it on screen <Kbd>⌘</Kbd>
+                <Kbd>↵</Kbd>
+              </button>
+              <span className="flex items-center gap-1 px-2">
+                <Kbd>↵</Kbd> to send
+              </span>
             </span>
           </div>
         </Base.Popup>

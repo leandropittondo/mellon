@@ -8,7 +8,9 @@ mod desktop;
 mod keychain;
 mod notify;
 mod oauth;
+mod overlay;
 mod picker;
+mod voice;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -55,10 +57,23 @@ pub fn run() {
             computer::computer_start,
             computer::computer_screenshot,
             computer::computer_inspect,
+            computer::computer_elements,
+            computer::computer_open_url,
+            computer::pointer_position,
+            computer::give_focus_back,
             computer::computer_act,
             computer::computer_menu,
             computer::computer_front,
             computer::computer_stop,
+            overlay::overlay_open,
+            overlay::overlay_place,
+            overlay::overlay_pill,
+            overlay::overlay_hide,
+            voice::voice_access,
+            voice::voice_start,
+            voice::voice_stop,
+            voice::voice_say,
+            voice::voice_hush,
             keychain::api_key_set,
             keychain::api_key_get,
             keychain::api_key_hint,

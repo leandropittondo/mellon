@@ -15,10 +15,17 @@ export type Ask = { title: string; detail: string; allow: string; image?: string
  * Pronto with a notification instead of coming in front of everything. */
 export const unattended = new WeakSet<AbortSignal>();
 
+type Question = Omit<Ask, "answer">;
+
+/** Tasks that ask in a place of their own, instead of in Pronto's window. */
+export const askers = new WeakMap<AbortSignal, (q: Question) => Promise<boolean>>();
+
 /** Asks the person, in front of everything else. Stopping counts as a no.
  * Questions of several Bots wait for each other. */
-export async function ask(q: Omit<Ask, "answer">, signal: AbortSignal): Promise<boolean> {
+export async function ask(q: Question, signal: AbortSignal): Promise<boolean> {
   if (signal.aborted) return false;
+  const own = askers.get(signal);
+  if (own) return own(q);
   if (unattended.has(signal)) notify(q.title, q.detail.slice(0, 160));
   else if (isTauri) {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");

@@ -14,6 +14,7 @@ export function ShortcutsDialog() {
         ["Next or previous thread", ["⌃", "Tab"]],
         ["Settings", ["⌘", ","]],
         ["Summon", ["⌥", "Space"]],
+        ["Talk from any app (hold)", ["⌃", "Space"]],
         ["Keyboard shortcuts", ["⌘", "/"]],
       ],
     ],

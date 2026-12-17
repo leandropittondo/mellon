@@ -20,6 +20,14 @@ export const prefs = createStore(
     neverAsk: [] as Rule[],
     /** The Bot may ask to see and control apps on this Mac. */
     computerUse: true,
+    /** Hold the shortcut in any app and say what to do (see talk.ts). */
+    talk: false,
+    /** "do" uses the app, "show" points and explains, "rehearse" only shows
+     * where it would act. */
+    talkMode: "do" as "do" | "show" | "rehearse",
+    /** The language spoken; "auto" follows the chats. */
+    talkLanguage: "auto",
+    talkAloud: false,
     notificationSound: "tick",
     /** The list of Bots on the left. */
     railOpen: true,
