@@ -6,7 +6,7 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { prefs, type Rule } from "../../lib/app";
+import { prefs, ui, type Rule } from "../../lib/app";
 import { apiKeyHint, deleteApiKey, type KeyProvider, saveApiKey } from "../../lib/apiKey";
 import { claudeStatus, type ClaudeStatus } from "../../lib/claudeCode";
 import { notify, opensAtLogin, setOpensAtLogin } from "../../lib/desktop";
@@ -214,6 +214,18 @@ export function PermissionsPane() {
           <Row label="Use apps on this Mac" hint="Your Bots ask before they see or control an app">
             <Toggle k="computerUse" label="Use apps on this Mac" />
           </Row>
+          {isTauri && (
+            <Row label="macOS permissions" hint="Microphone, Accessibility, Screen recording and Notifications">
+              <Button
+                onClick={() => {
+                  ui.set({ settingsOpen: false });
+                  prefs.set({ onboarded: false, onboardStep: 1 });
+                }}
+              >
+                Review
+              </Button>
+            </Row>
+          )}
         </Card>
       </Section>
     </Pane>

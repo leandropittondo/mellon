@@ -7,6 +7,7 @@ import { DropZone } from "./components/chat/DropZone";
 import { QuickAsk } from "./components/tools/QuickAsk";
 import { RoutineDialog } from "./components/tools/RoutineDialog";
 import { ShortcutsDialog } from "./components/tools/ShortcutsDialog";
+import { Onboarding } from "./components/Onboarding";
 import { ComputerAsk } from "./components/tools/ComputerUse";
 import { TeachTask } from "./components/tools/TeachTask";
 import { ConnectAppsDialog } from "./components/apps/ConnectAppsDialog";
@@ -311,6 +312,7 @@ export default function App() {
       <SettingsDialog />
       <ManageBotDialog />
       <ShortcutsDialog />
+      <Onboarding />
       <ComputerAsk />
       <TeachTask bot={bot} />
       <RoutineDialog />

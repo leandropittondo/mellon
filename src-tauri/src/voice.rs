@@ -46,8 +46,12 @@ pub fn voice_hush(app: tauri::AppHandle) {
 }
 
 #[cfg(target_os = "macos")]
+pub use imp::states;
+
+#[cfg(target_os = "macos")]
 mod imp {
     use super::Heard;
+    use crate::permissions::State;
     use block2::RcBlock;
     use objc2::AnyThread;
     use objc2::rc::Retained;
@@ -137,6 +141,21 @@ mod imp {
             };
             if speech { Ok(()) } else { Err(SPEECH_OFF.into()) }
         }
+    }
+
+    /// The microphone's and speech recognition's state, without asking.
+    pub fn states() -> (State, State) {
+        let mic = match unsafe { AVAudioApplication::sharedInstance().recordPermission() } {
+            AVAudioApplicationRecordPermission::Granted => State::Granted,
+            AVAudioApplicationRecordPermission::Undetermined => State::Ask,
+            _ => State::Denied,
+        };
+        let speech = match unsafe { SFSpeechRecognizer::authorizationStatus() } {
+            SFSpeechRecognizerAuthorizationStatus::Authorized => State::Granted,
+            SFSpeechRecognizerAuthorizationStatus::NotDetermined => State::Ask,
+            _ => State::Denied,
+        };
+        (mic, speech)
     }
 
     fn yes(rx: Receiver<bool>) -> bool {

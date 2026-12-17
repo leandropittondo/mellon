@@ -9,6 +9,7 @@ mod keychain;
 mod notify;
 mod oauth;
 mod overlay;
+mod permissions;
 mod picker;
 mod voice;
 
@@ -70,6 +71,10 @@ pub fn run() {
             overlay::overlay_pill,
             overlay::overlay_hide,
             voice::voice_access,
+            permissions::permissions,
+            permissions::permission_ask,
+            permissions::permission_settings,
+            permissions::relaunch,
             voice::voice_start,
             voice::voice_stop,
             voice::voice_say,

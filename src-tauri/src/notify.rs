@@ -71,10 +71,10 @@ mod mac {
         std::mem::forget(delegate);
     }
 
-    /// False when the person doesn't allow notifications.
-    pub fn send(title: &str, body: &str, sound: Option<&str>, chat: Option<&str>) -> Result<bool, String> {
+    /// Whether the person allows notifications; the first time macOS asks them.
+    pub fn ask() -> bool {
         if !bundled() {
-            return Err("Notifications work only in the built app.".into());
+            return false;
         }
         let (tx, rx) = mpsc::channel();
         let answer = RcBlock::new(move |ok: Bool, _: *mut NSError| {
@@ -82,8 +82,33 @@ mod mac {
         });
         UNUserNotificationCenter::currentNotificationCenter()
             .requestAuthorizationWithOptions_completionHandler(UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound, &answer);
-        // The first time macOS asks the person.
-        if !rx.recv_timeout(Duration::from_secs(120)).unwrap_or(false) {
+        rx.recv_timeout(Duration::from_secs(120)).unwrap_or(false)
+    }
+
+    /// What the person chose, without asking.
+    pub fn state() -> crate::permissions::State {
+        use crate::permissions::State;
+        if !bundled() {
+            return State::Ask;
+        }
+        let (tx, rx) = mpsc::channel();
+        let answer = RcBlock::new(move |s: std::ptr::NonNull<UNNotificationSettings>| {
+            let _ = tx.send(unsafe { s.as_ref() }.authorizationStatus());
+        });
+        UNUserNotificationCenter::currentNotificationCenter().getNotificationSettingsWithCompletionHandler(&answer);
+        match rx.recv_timeout(Duration::from_secs(3)) {
+            Ok(UNAuthorizationStatus::Denied) => State::Denied,
+            Ok(UNAuthorizationStatus::NotDetermined) | Err(_) => State::Ask,
+            Ok(_) => State::Granted,
+        }
+    }
+
+    /// False when the person doesn't allow notifications.
+    pub fn send(title: &str, body: &str, sound: Option<&str>, chat: Option<&str>) -> Result<bool, String> {
+        if !bundled() {
+            return Err("Notifications work only in the built app.".into());
+        }
+        if !ask() {
             return Ok(false);
         }
 
@@ -109,6 +134,9 @@ mod mac {
         }
     }
 }
+
+#[cfg(target_os = "macos")]
+pub use mac::{ask, state};
 
 pub fn setup(app: &AppHandle) {
     #[cfg(target_os = "macos")]

@@ -21,6 +21,10 @@ export const prefs = createStore(
     /** The Bot may ask to see and control apps on this Mac. */
     computerUse: true,
     /** Hold the shortcut in any app and say what to do (see talk.ts). */
+    /** False until the welcome guide is done or closed (see Onboarding.tsx). */
+    onboarded: false,
+    /** The guide's step, kept so it comes back after Pronto reopens. */
+    onboardStep: 0,
     talk: false,
     /** "do" uses the app, "show" points and explains, "rehearse" only shows
      * where it would act. */
