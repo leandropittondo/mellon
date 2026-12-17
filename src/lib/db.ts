@@ -38,7 +38,7 @@ const preview: Backend = {
 };
 async function docs<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   idb ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open("pronto-docs", 1);
+    const req = indexedDB.open("mellon-docs", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("docs");
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -50,7 +50,7 @@ async function docs<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBR
     tx.onerror = tx.onabort = () => reject(tx.error);
   });
 }
-const channel = new BroadcastChannel("pronto:db");
+const channel = new BroadcastChannel("mellon:db");
 
 const backend = isTauri ? sqlite : preview;
 
@@ -80,7 +80,7 @@ function cannotSave(e: unknown) {
   warned = Date.now();
   toast("Couldn't save your latest changes", {
     type: "error",
-    description: `They stay here until you close Pronto. ${e instanceof Error ? e.message : String(e)}`,
+    description: `They stay here until you close Mellon. ${e instanceof Error ? e.message : String(e)}`,
   });
 }
 

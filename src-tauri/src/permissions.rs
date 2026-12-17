@@ -1,4 +1,4 @@
-//! What macOS lets Pronto do, for the welcome guide: the state of each
+//! What macOS lets Mellon do, for the welcome guide: the state of each
 //! permission, asking for it, and the page of System Settings that turns it on.
 
 use serde::Serialize;
@@ -89,7 +89,7 @@ mod imp {
     pub fn open_settings(which: &str) -> Result<(), String> {
         const PRIVACY: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_";
         let url = match which {
-            "notifications" => "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=run.pronto.desktop".to_string(),
+            "notifications" => "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=run.mellon.desktop".to_string(),
             "voice" if crate::voice::states().0 != State::Granted => format!("{PRIVACY}Microphone"),
             "voice" => format!("{PRIVACY}SpeechRecognition"),
             "accessibility" => format!("{PRIVACY}Accessibility"),

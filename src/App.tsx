@@ -128,12 +128,12 @@ export default function App() {
         done();
         step(e.shiftKey ? -1 : 1);
         // The composer is rebuilt for the new Bot; keep typing where you were.
-        setTimeout(() => window.dispatchEvent(new Event("pronto:focus-composer")), 0);
+        setTimeout(() => window.dispatchEvent(new Event("mellon:focus-composer")), 0);
       } else if (home && idle && !mod && !e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         done();
         step(e.key === "ArrowLeft" ? -1 : 1);
         // The composer is rebuilt for the new Bot; keep typing where you were.
-        setTimeout(() => window.dispatchEvent(new Event("pronto:focus-composer")), 0);
+        setTimeout(() => window.dispatchEvent(new Event("mellon:focus-composer")), 0);
       } else if (idle && !e.repeat && ((!mod && (e.key === "Backspace" || e.key === "Delete")) || (mod && e.key === "Backspace"))) {
         done();
         if (!primary) ui.set({ deleteBotId: activeId });
@@ -165,7 +165,7 @@ export default function App() {
       } else if (e.key.toLowerCase() === "n") {
         done();
         openChat(activeId, undefined);
-        window.dispatchEvent(new Event("pronto:focus-composer"));
+        window.dispatchEvent(new Event("mellon:focus-composer"));
       } else if (e.key.toLowerCase() === "i" && !e.shiftKey) {
         done();
         ui.set({ manageBotId: activeId });
@@ -180,10 +180,10 @@ export default function App() {
         }
       } else if (e.key.toLowerCase() === "d" && !e.shiftKey) {
         done();
-        window.dispatchEvent(new Event("pronto:dictate"));
+        window.dispatchEvent(new Event("mellon:dictate"));
       } else if (e.key.toLowerCase() === "l" && !e.shiftKey) {
         done();
-        window.dispatchEvent(new Event("pronto:focus-composer"));
+        window.dispatchEvent(new Event("mellon:focus-composer"));
       }
     };
     window.addEventListener("keydown", onKey);

@@ -504,8 +504,8 @@ export function useMascot(
           kick();
           react("happy", PERK_MS);
         };
-        window.addEventListener("pronto:cheer", cheer);
-        offs.push(() => window.removeEventListener("pronto:cheer", cheer));
+        window.addEventListener("mellon:cheer", cheer);
+        offs.push(() => window.removeEventListener("mellon:cheer", cheer));
 
         // Left alone, a large avatar does something small now and then.
         const doFidget = () => {

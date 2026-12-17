@@ -265,7 +265,7 @@ function draw(C: Chart) {
 
   $("#plot").addEventListener("pointerleave", () => (tip.style.display = "none"));
   let width = 0;
-  const tell = () => parent.postMessage({ prontoHeight: Math.ceil(document.body.getBoundingClientRect().height) }, "*");
+  const tell = () => parent.postMessage({ mellonHeight: Math.ceil(document.body.getBoundingClientRect().height) }, "*");
   new ResizeObserver(() => {
     if ($("#plot").clientWidth !== width) {
       width = $("#plot").clientWidth;

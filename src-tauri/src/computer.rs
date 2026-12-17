@@ -21,7 +21,7 @@ pub struct AppInfo {
     pub name: String,
     pub bundle: String,
     pub pid: i32,
-    /// Never seen or controlled: Pronto itself, passwords, system settings.
+    /// Never seen or controlled: Mellon itself, passwords, system settings.
     pub blocked: bool,
 }
 
@@ -145,7 +145,7 @@ pub async fn computer_find(app: String) -> Result<Option<AppInfo>, String> {
 pub async fn computer_start(c: State<'_, Control>, app: String, pid: Option<i32>, control: bool) -> Result<AppInfo, String> {
     let info = blocking(move || imp::open(&app, pid)).await?;
     if info.blocked {
-        return Err(format!("Pronto never uses {}.", info.name));
+        return Err(format!("Mellon never uses {}.", info.name));
     }
     let next = Session { pid: info.pid, control, front: false, shot: None, at: None, stop: Arc::default() };
     if let Some(old) = c.0.lock().unwrap().replace(next) {
@@ -201,7 +201,7 @@ pub async fn computer_open_url(url: String) -> Result<String, String> {
     blocking(move || imp::open_url(&url)).await
 }
 
-/// Gives the focus back to the app behind Pronto, once its window is hidden.
+/// Gives the focus back to the app behind Mellon, once its window is hidden.
 #[tauri::command]
 pub async fn give_focus_back() -> Result<(), String> {
     blocking(|| imp::find("frontmost").map_or(Ok(()), |a| imp::activate(a.pid))).await
@@ -268,7 +268,7 @@ fn to_screen(s: &Session, x: f64, y: f64) -> Result<(f64, f64), String> {
 /// passwords or change the security of the Mac.
 fn is_blocked(bundle: &str) -> bool {
     const BLOCKED: [&str; 13] = [
-        "run.pronto",
+        "run.mellon",
         "com.apple.keychainaccess",
         "com.apple.passwords",
         "com.apple.systempreferences",
@@ -1044,7 +1044,7 @@ mod imp {
         }
 
         /// Keys always go to the app's process, also in front: a real Esc would
-        /// trigger Pronto's own stop shortcut.
+        /// trigger Mellon's own stop shortcut.
         fn key(&self, code: u16, chars: Option<&str>) -> Result<(), String> {
             for down in [true, false] {
                 let ev = CGEvent::new_keyboard_event(self.source.clone(), code, down).map_err(|_| "No key event.")?;
@@ -1280,7 +1280,7 @@ mod tests {
 
     #[test]
     fn blocked() {
-        assert!(is_blocked("com.1password.1password") && is_blocked("com.apple.Passwords") && is_blocked("run.pronto.desktop"));
+        assert!(is_blocked("com.1password.1password") && is_blocked("com.apple.Passwords") && is_blocked("run.mellon.desktop"));
         assert!(!is_blocked("com.apple.Notes"));
     }
 }

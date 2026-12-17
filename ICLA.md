@@ -1,6 +1,6 @@
 ## Individual Contributor License Agreement (ICLA)
 
-Thank you for your interest in contributing to The Four Acres, LLC's Pronto ("We" or "Us").
+Thank you for your interest in contributing to The Four Acres, LLC's Mellon ("We" or "Us").
 
 The purpose of this contributor agreement ("Agreement") is to clarify and document the rights granted by contributors to Us. To make this document effective, accept it on your first pull request as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -32,7 +32,7 @@ If You are an employee and have created the Contribution as part of Your employm
 
 **"Copyright"** means all rights protecting works of authorship, including copyright, moral and neighboring rights, as appropriate, for the full term of their existence.
 
-**"Material"** means the software and/or documentation of Pronto that We make available to third parties.
+**"Material"** means the software and/or documentation of Mellon that We make available to third parties.
 
 **"Submit"** means any act by which a Contribution is transferred to Us by You by means of tangible or intangible media, including but not limited to electronic mailing lists, source code control systems, and issue tracking systems, but excluding any transfer that is conspicuously marked or otherwise designated in writing by You as "Not a Contribution."
 

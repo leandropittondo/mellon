@@ -12,12 +12,12 @@ import { isTauri } from "./tauri";
 export type Ask = { title: string; detail: string; allow: string; image?: string; answer: (ok: boolean) => void };
 
 /** Replies that started on their own, from a routine. Their questions wait in
- * Pronto with a notification instead of coming in front of everything. */
+ * Mellon with a notification instead of coming in front of everything. */
 export const unattended = new WeakSet<AbortSignal>();
 
 type Question = Omit<Ask, "answer">;
 
-/** Tasks that ask in a place of their own, instead of in Pronto's window. */
+/** Tasks that ask in a place of their own, instead of in Mellon's window. */
 export const askers = new WeakMap<AbortSignal, (q: Question) => Promise<boolean>>();
 
 /** Asks the person, in front of everything else. Stopping counts as a no.

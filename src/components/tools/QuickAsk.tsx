@@ -36,7 +36,7 @@ export function QuickAsk({
     onOpenChange(false);
   };
 
-  // In the app behind Pronto, as if it had been said with the keys held.
+  // In the app behind Mellon, as if it had been said with the keys held.
   const doIt = async () => {
     const what = text.trim();
     if (!isTauri || !what || picked) return;

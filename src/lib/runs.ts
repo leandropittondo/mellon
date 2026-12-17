@@ -27,7 +27,7 @@ export const busyElsewhere = (chatId: string | undefined) =>
 /** Sends a message from the person. Without a chat it starts one, titled after
  * the message. */
 export function send(botId: string, text: string, attachments: Attachment[] = [], replyTo?: string) {
-  window.dispatchEvent(new Event("pronto:cheer"));
+  window.dispatchEvent(new Event("mellon:cheer"));
   let chatId = view.get().open[botId];
   if (!chatId || !chats.get(chatId)) {
     chatId = newChat(botId, text.slice(0, 60) || attachments[0]?.name || "New chat");

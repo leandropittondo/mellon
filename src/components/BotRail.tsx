@@ -221,7 +221,7 @@ export function BotRail({
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  const id = e.dataTransfer.getData("text/pronto-bot") || dragging;
+                  const id = e.dataTransfer.getData("text/mellon-bot") || dragging;
                   if (id) drop(g, id);
                   setOver(null);
                   setDragging(null);
@@ -348,7 +348,7 @@ function Row({
             aria-current={active || undefined}
             draggable
             onDragStart={(e) => {
-              e.dataTransfer.setData("text/pronto-bot", bot.id);
+              e.dataTransfer.setData("text/mellon-bot", bot.id);
               e.dataTransfer.effectAllowed = "move";
               onDragStart();
             }}

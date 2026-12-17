@@ -11,7 +11,7 @@ pub struct Heard {
     on_device: bool,
 }
 
-/// Whether the person lets Pronto hear them. With `prompt`, asks what was never
+/// Whether the person lets Mellon hear them. With `prompt`, asks what was never
 /// asked. The error says what is off.
 #[tauri::command]
 pub async fn voice_access(prompt: bool) -> Result<(), String> {
@@ -71,8 +71,8 @@ mod imp {
     use std::time::{Duration, Instant};
     use tauri::{AppHandle, Emitter};
 
-    const MIC_OFF: &str = "The microphone is off for Pronto. Turn it on in System Settings, Privacy & Security, Microphone.";
-    const SPEECH_OFF: &str = "Speech recognition is off for Pronto. Turn it on in System Settings, Privacy & Security, Speech Recognition.";
+    const MIC_OFF: &str = "The microphone is off for Mellon. Turn it on in System Settings, Privacy & Security, Microphone.";
+    const SPEECH_OFF: &str = "Speech recognition is off for Mellon. Turn it on in System Settings, Privacy & Security, Speech Recognition.";
 
     /// Long enough for the person to answer macOS.
     const ANSWER: Duration = Duration::from_secs(120);

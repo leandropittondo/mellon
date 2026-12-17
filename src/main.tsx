@@ -54,7 +54,7 @@ async function start() {
     tick: runDue,
     newChat: () => {
       openChat(view.get().botId, undefined);
-      window.dispatchEvent(new Event("pronto:focus-composer"));
+      window.dispatchEvent(new Event("mellon:focus-composer"));
     },
     openChat: goTo,
   }).catch(console.error);
@@ -66,7 +66,7 @@ async function start() {
 function LoadFailed({ error }: { error: unknown }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center" data-tauri-drag-region>
-      <p className="m-0 text-x17 font-medium">Pronto couldn't open your chats</p>
+      <p className="m-0 text-x17 font-medium">Mellon couldn't open your chats</p>
       <p className="selectable m-0 max-w-[420px] text-x14 text-ink-secondary">
         They are still saved on this computer, and nothing was changed. {error instanceof Error ? error.message : String(error)}
       </p>

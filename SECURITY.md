@@ -8,10 +8,10 @@ Include what you found, how to reproduce it and what an attacker could do with i
 
 ## Scope
 
-- This repository: the Pronto desktop app and its build and release files.
-- Official Pronto releases and the hosted Pronto service.
+- This repository: the Mellon desktop app and its build and release files.
+- Official Mellon releases and the hosted Mellon service.
 
-Out of scope: vulnerabilities in third-party dependencies with no exploitable use in Pronto, and issues that need physical access to a machine the attacker already controls.
+Out of scope: vulnerabilities in third-party dependencies with no exploitable use in Mellon, and issues that need physical access to a machine the attacker already controls.
 
 ## Supported versions
 

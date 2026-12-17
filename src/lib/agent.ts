@@ -44,7 +44,7 @@ const TOOL_RULES = [
 ].join("\n");
 
 const MEMORY_RULES = [
-  "You have a memory that lasts across all chats with this user. Its current contents come in the latest Pronto note.",
+  "You have a memory that lasts across all chats with this user. Its current contents come in the latest Mellon note.",
   "Call remember when the user tells you something worth keeping for later: a preference, a fact about them or their work, a standing instruction, or when they say to remember something. One short fact per call, in the user's language. Do not save what is already there, small talk, or one-off details.",
   "Call forget when the user asks you to forget something or a saved fact turns out wrong, quoting the saved text exactly.",
   "Use what is in memory naturally. Don't announce that you saved or used a memory unless the user asked you to remember something; then confirm in a few words.",
@@ -54,7 +54,7 @@ const MEMORY_RULES = [
 // stay valid. The Bot's name, role, memory and the date travel in a note that
 // joins the conversation whenever they change (see profileNote).
 const SYSTEM = [
-  "You are a personal Bot in the Pronto app. You belong to one user and talk with them in a chat. Your name, your role and your memory come in notes from Pronto; the latest note is current.",
+  "You are a personal Bot in the Mellon app. You belong to one user and talk with them in a chat. Your name, your role and your memory come in notes from Mellon; the latest note is current.",
   VOICE,
   TOOL_RULES,
   MEMORY_RULES,
@@ -66,7 +66,7 @@ function profileNote(bot: Bot): string {
   const apps = connectionsOf(bot);
   const skills = skillsOf(bot.id);
   return [
-    "Pronto note (not from the user):",
+    "Mellon note (not from the user):",
     `Your name: ${bot.name}.`,
     bot.description ? `Your role, set by the user: ${bot.description}` : "",
     memory.length
@@ -134,7 +134,7 @@ function words(m: Message, all: Message[], seen: Seen) {
   return m.routine ? `[Routine "${m.routine}", ${new Date(m.at ?? Date.now()).toString()}]\n${text}` : text;
 }
 
-const summaryText = (summary: string) => `[Pronto: the first part of this chat, summarized.]\n\n${summary}`;
+const summaryText = (summary: string) => `[Mellon: the first part of this chat, summarized.]\n\n${summary}`;
 
 /** The API conversation for a chat: each reply replays the exact turns it was
  * made of, and each note goes back where it was sent, so the history only ever
@@ -400,7 +400,7 @@ async function replyWithClaudeCode(args: ReplyArgs): Promise<ReplyResult> {
         if (block.type !== "tool_use" || !block.name) continue;
         const step = claudeStep(block.name, say, block.input);
         if (step) onStep(step);
-        const tool = block.name.match(/^mcp__pronto__(remember|forget)$/)?.[1];
+        const tool = block.name.match(/^mcp__mellon__(remember|forget)$/)?.[1];
         if (tool) void runTool(tool, block.input, context);
       }
     } else if (e.type === "user" && wrote) {

@@ -97,7 +97,7 @@ export function GeneralPane() {
         </Card>
       </Section>
       <TalkSection />
-      <Section title="In the background" footer="Routines run only while Pronto is open, with or without its window.">
+      <Section title="In the background" footer="Routines run only while Mellon is open, with or without its window.">
         <Card>
           <Row label="Keep running when the window is closed" hint="Quit with ⌘Q">
             <Toggle k="keepRunning" label="Keep running when the window is closed" />
@@ -127,8 +127,8 @@ export function GeneralPane() {
           <Row label="Notify me" hint="When a reply, a question or a routine comes while you are elsewhere">
             <Button 
               onClick={async () => {
-                if (!(await notify("Pronto", "Notifications look like this.")))
-                  toast("Notifications are off for Pronto", { type: "error", description: "Turn them on in System Settings, under Notifications." });
+                if (!(await notify("Mellon", "Notifications look like this.")))
+                  toast("Notifications are off for Mellon", { type: "error", description: "Turn them on in System Settings, under Notifications." });
               }}
             >Try it</Button>
             <Toggle k="notifications" label="Notify me" />
@@ -150,7 +150,7 @@ export function GeneralPane() {
       </Section>
       <Section title="About">
         <Card>
-          <Row label={`Pronto ${VERSION}`}>
+          <Row label={`Mellon ${VERSION}`}>
             <Button
               onClick={() => {
                 navigator.clipboard?.writeText(VERSION);
@@ -481,7 +481,7 @@ function ApiKeyPanel({
 }
 
 // Status of the person's own Claude Code. Signing in happens in their
-// terminal, on Anthropic's page; Pronto only reads whether it is ready.
+// terminal, on Anthropic's page; Mellon only reads whether it is ready.
 function ClaudeCodePanel() {
   const [status, setStatus] = useState<ClaudeStatus | null | undefined>(undefined);
   const check = () => {
@@ -520,7 +520,7 @@ function ClaudeCodePanel() {
   return (
     <div className="mx-4 flex flex-col gap-2 py-3">
       <span className="text-x13 text-ink-tertiary">
-        Your Bots reply through Claude Code on this computer, using your own Claude sign-in. Pronto never sees it.
+        Your Bots reply through Claude Code on this computer, using your own Claude sign-in. Mellon never sees it.
         Replies count toward your plan's usage limits.
       </span>
       <div className="flex items-center gap-2">

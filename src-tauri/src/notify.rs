@@ -1,5 +1,5 @@
 // Notifications. On macOS straight through the system's API, which the Tauri
-// plugin doesn't use: so a click opens the chat, and Pronto knows when the
+// plugin doesn't use: so a click opens the chat, and Mellon knows when the
 // person doesn't allow them.
 use tauri::AppHandle;
 
@@ -19,14 +19,14 @@ mod mac {
     define_class!(
         // SAFETY: NSObject has no rules for its subclasses, and this has no Drop.
         #[unsafe(super(NSObject))]
-        #[name = "ProntoNotifications"]
+        #[name = "MellonNotifications"]
         #[ivars = AppHandle]
         struct Delegate;
 
         unsafe impl NSObjectProtocol for Delegate {}
 
         unsafe impl UNUserNotificationCenterDelegate for Delegate {
-            // Pronto may be in front, with another chat open.
+            // Mellon may be in front, with another chat open.
             #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
             fn will_present(
                 &self,

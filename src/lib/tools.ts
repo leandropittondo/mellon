@@ -127,7 +127,7 @@ const LIST: Tool[] = [
       const q = readQuestion(i);
       if (typeof q === "string") return no(q);
       onStep({ kind: "asking", text: say.asking });
-      if (!isOnScreen(botId, chatId)) notify(`${botOf(botId)?.name ?? "Pronto"} has a question`, q.title, chatId);
+      if (!isOnScreen(botId, chatId)) notify(`${botOf(botId)?.name ?? "Mellon"} has a question`, q.title, chatId);
       const a = await askInChat(chatId, messageId, q, signal);
       if (a === null) return no("The user stopped without answering.");
       return yes(typeof a === "string" ? `The user wrote instead: ${a}` : `The user answered: ${JSON.stringify(a)}`);
@@ -370,7 +370,7 @@ const LIST: Tool[] = [
     description:
       "See or control one app on the user's Mac, such as Notes, Mail or a browser, to do a task for them. Use it when they ask you to look at something on their screen or to do something in an app that is not connected. The user approves each task. You get back a short report, not the screen. One app per call.",
     properties: {
-      app: string('The app\'s name as in the Applications folder, or "frontmost" for the one the user has in front, behind Pronto.'),
+      app: string('The app\'s name as in the Applications folder, or "frontmost" for the one the user has in front, behind Mellon.'),
       task: string("The whole task in the user's language, with every detail it needs: whoever does it can't see this chat."),
       mode: { type: "string", enum: ["look", "control"], description: "look only sees the app. control also clicks and types." },
     },

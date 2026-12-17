@@ -49,8 +49,8 @@ export function Transcript({
       setFound(id);
       setTimeout(() => setFound((f) => (f === id ? undefined : f)), 1600);
     };
-    window.addEventListener("pronto:show-message", show);
-    return () => window.removeEventListener("pronto:show-message", show);
+    window.addEventListener("mellon:show-message", show);
+    return () => window.removeEventListener("mellon:show-message", show);
   }, []);
 
   // The home screen (Home.tsx) covers an empty conversation.

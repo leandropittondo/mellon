@@ -1,14 +1,14 @@
 <p align="center">
-  <img src=".github/assets/icon.png" width="128" height="128" alt="Pronto">
+  <img src=".github/assets/icon.png" width="128" height="128" alt="Mellon">
 </p>
 
-<h1 align="center">Pronto</h1>
+<h1 align="center">Mellon</h1>
 
 <p align="center">AI teammates you own. Tell them what to do, and it's done.</p>
 
-Pronto is a desktop app for your Mac. You chat with Bots that remember you and your work, and they use your apps for you: they click, type, open sites and read your screen, with your approval. You can also talk to them from any app: hold <kbd>⌃</kbd> <kbd>Space</kbd>, say what you need, let go.
+Mellon is a desktop app for your Mac. You chat with Bots that remember you and your work, and they use your apps for you: they click, type, open sites and read your screen, with your approval. You can also talk to them from any app: hold <kbd>⌃</kbd> <kbd>Space</kbd>, say what you need, let go.
 
-You bring the AI. Pronto works with your own OpenRouter key, your Claude plan or your Anthropic API key, and keeps your chats on your Mac.
+You bring the AI. Mellon works with your own OpenRouter key, your Claude plan or your Anthropic API key, and keeps your chats on your Mac.
 
 ## What it does
 
@@ -23,20 +23,20 @@ You bring the AI. Pronto works with your own OpenRouter key, your Claude plan or
 
 ## Get started
 
-Pronto runs on macOS. Talking from any app and using other apps work only on a Mac for now. There is no signed download yet, so you build it from source.
+Mellon runs on macOS. Talking from any app and using other apps work only on a Mac for now. There is no signed download yet, so you build it from source.
 
 You need [Node.js](https://nodejs.org) 20 or later, [pnpm](https://pnpm.io) and [Rust](https://rustup.rs).
 
 ```sh
-git clone https://github.com/leandropittondo/pronto.git
-cd pronto
+git clone https://github.com/leandropittondo/mellon.git
+cd mellon
 pnpm install
 pnpm tauri dev
 ```
 
 To build the app itself, run `pnpm tauri build`. It ends up in `src-tauri/target/release/bundle/macos/`.
 
-The first time Pronto opens, a short guide helps you choose the AI and explains each macOS permission before macOS asks for it.
+The first time Mellon opens, a short guide helps you choose the AI and explains each macOS permission before macOS asks for it.
 
 ## Choose the AI
 
@@ -46,7 +46,7 @@ The first time Pronto opens, a short guide helps you choose the AI and explains 
 | Your Claude plan | [Claude Code](https://claude.com/claude-code) signed in with `claude auth login` | Claude, counted toward your Pro or Max plan |
 | Anthropic API key | A key from [console.anthropic.com](https://console.anthropic.com/settings/keys) | Claude, paid per use |
 
-Keys are kept in the macOS Keychain. Pronto never sees your Claude sign-in: it runs your own Claude Code.
+Keys are kept in the macOS Keychain. Mellon never sees your Claude sign-in: it runs your own Claude Code.
 
 You can switch at any time in **Settings > Bot**.
 
@@ -68,7 +68,7 @@ You can review them later in **Settings > Permissions**.
 - Chats, memory and files stay on your Mac.
 - What a Bot needs to reply goes to the AI you chose: your messages and, when it uses an app, pictures of that app.
 - Speech is turned into text on your Mac when macOS supports your language. Otherwise macOS sends it to Apple.
-- Pronto has no analytics or tracking.
+- Mellon has no analytics or tracking.
 
 ## Hosted version
 

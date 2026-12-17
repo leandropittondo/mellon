@@ -131,9 +131,9 @@ export async function talkAccess(): Promise<string | null> {
 
 async function screenAccess(control: boolean): Promise<string | null> {
   if (!(await call<boolean>("screen_access", { prompt: true })))
-    return "macOS doesn't let Pronto see the screen yet. Turn it on in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen Pronto.";
+    return "macOS doesn't let Mellon see the screen yet. Turn it on in System Settings, Privacy & Security, Screen & System Audio Recording, then reopen Mellon.";
   if (!(await call<boolean>("picker_access", { prompt: true })) && control)
-    return "macOS doesn't let Pronto control apps yet. Turn it on in System Settings, Privacy & Security, Accessibility.";
+    return "macOS doesn't let Mellon control apps yet. Turn it on in System Settings, Privacy & Security, Accessibility.";
   return null;
 }
 

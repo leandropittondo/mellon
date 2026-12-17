@@ -20,7 +20,7 @@ export function TalkSection() {
   async function turn(on: boolean) {
     prefs.set({ talk: on });
     if (!on) return;
-    if (!isTauri) return void toast("Talking works in the Pronto desktop app only");
+    if (!isTauri) return void toast("Talking works in the Mellon desktop app only");
     const off = await talkAccess().catch(String);
     if (off) toast("One more step", { type: "error", description: off });
   }

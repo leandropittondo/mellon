@@ -68,7 +68,7 @@ const PT: StatusText = {
   noWords: "Não ouvi nada. Segure as teclas enquanto fala.",
   stopped: "Parei.",
   refused: "Certo, não fiz isso.",
-  done: "Pronto.",
+  done: "Mellon.",
   stuck: "Não consegui terminar.",
   hidden: (app) => `Eu nunca uso ${app}: guarda senhas ou ajustes do sistema.`,
 };

@@ -28,7 +28,7 @@ pub fn overlay_open(app: AppHandle) -> Result<(), String> {
             continue;
         }
         let win = WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?overlay={label}").into()))
-            .title("Pronto")
+            .title("Mellon")
             .inner_size(w, h)
             .transparent(true)
             .decorations(false)
@@ -146,7 +146,7 @@ fn as_panel(win: &objc2::runtime::AnyObject) {
         let mask: usize = msg_send![win, styleMask];
         let _: () = msg_send![win, setStyleMask: mask | NONACTIVATING];
         // The window server reads that style only when a window is made; this
-        // tells it again. Without it a click on the pill brings Pronto forward.
+        // tells it again. Without it a click on the pill brings Mellon forward.
         if msg_send![win, respondsToSelector: sel!(_setPreventsActivation:)] {
             let _: () = msg_send![win, _setPreventsActivation: true];
         }
@@ -165,7 +165,7 @@ fn panel_like(of: &objc2::runtime::AnyClass) -> &'static objc2::runtime::AnyClas
     static CLASS: std::sync::OnceLock<&'static objc2::runtime::AnyClass> = std::sync::OnceLock::new();
     CLASS.get_or_init(|| {
         let panel = class!(NSPanel);
-        let mut new = ClassBuilder::new(c"ProntoPanel", panel).expect("made once");
+        let mut new = ClassBuilder::new(c"MellonPanel", panel).expect("made once");
         let room = of.instance_size().saturating_sub(panel.instance_size());
         for i in 0..room.div_ceil(8) {
             new.add_ivar::<u64>(&std::ffi::CString::new(format!("_tauri{i}")).unwrap());

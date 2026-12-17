@@ -26,11 +26,11 @@ import { Kbd, Switch } from "./ui/Controls";
 import { Dialog } from "./ui/Dialog";
 import { ToastProvider } from "./ui/Toast";
 
-// The first time Pronto opens: who it is, the AI that replies, then each macOS
+// The first time Mellon opens: what it does, the AI the Bots use, then each macOS
 // permission explained before macOS asks for it, so no system prompt comes as a
-// surprise. On the first launch it fills the window and Pronto starts after it;
+// surprise. On the first launch it fills the window and Mellon starts after it;
 // later it opens over the app from Settings, Permissions. Its step is saved,
-// because turning on Screen Recording needs Pronto to reopen.
+// because turning on Screen Recording needs Mellon to reopen.
 
 type State = "granted" | "ask" | "denied";
 type Which = "notifications" | "voice" | "accessibility" | "screen";
@@ -42,29 +42,29 @@ const ASKS: { id: Which; icon: ReactNode; title: string; why: string }[] = [
     id: "notifications",
     icon: <BellIcon size={20} />,
     title: "Notifications",
-    why: "So I can tell you when a Bot finishes or needs an answer while you are in another app.",
+    why: "To tell you when a Bot finishes or needs an answer while you are in another app.",
   },
   {
     id: "voice",
     icon: <MicrophoneIcon size={20} />,
     title: "Microphone and speech",
-    why: "So you can talk to me. I only listen while you hold the keys or dictate.",
+    why: "To talk to your Bots. Mellon only listens while you hold the keys or dictate.",
   },
   {
     id: "accessibility",
     icon: <CursorClickIcon size={20} />,
     title: "Accessibility",
-    why: "So I can click and type in other apps for you. I never touch passwords or System Settings.",
+    why: "So Bots can click and type in other apps for you. They never touch passwords or System Settings.",
   },
   {
     id: "screen",
     icon: <MonitorIcon size={20} />,
     title: "Screen recording",
-    why: "So I can see the app I am working in. I only look when you ask me to do something, and the picture goes to the model that replies.",
+    why: "So a Bot can see the app it works in. It only looks when you ask it to do something, and the picture goes to the AI that replies.",
   },
 ];
 
-const PRONTO = bots[0];
+const MELLON = bots[0];
 
 /** Reopened from Settings, Permissions, over the app. */
 export function Onboarding() {
@@ -72,13 +72,13 @@ export function Onboarding() {
   if (!isTauri) return null;
   return (
     <Dialog open={!onboarded} onOpenChange={(o) => !o && finish()} size="lg">
-      <Base.Title className="sr-only">Welcome to Pronto</Base.Title>
+      <Base.Title className="sr-only">Welcome to Mellon</Base.Title>
       <Guide onDone={finish} />
     </Dialog>
   );
 }
 
-/** The first launch: the guide fills the window, and Pronto starts after it. */
+/** The first launch: the guide fills the window, and Mellon starts after it. */
 export function FirstRun({ onDone }: { onDone: () => void }) {
   const end = () => {
     finish();
@@ -149,23 +149,23 @@ function Face({ state }: { state: MascotState }) {
       transition={{ type: "spring", stiffness: 260, damping: 18 }}
       className="flex justify-center"
     >
-      <AvatarShape shape={PRONTO.shape ?? 0} color={avatarTone(PRONTO.accent)} size={84} follow="always" state={state} />
+      <AvatarShape shape={MELLON.shape ?? 0} color={avatarTone(MELLON.accent)} size={84} follow="always" state={state} />
     </motion.div>
   );
 }
 
 function Welcome({ onNext }: { onNext: () => void }) {
   const points: [ReactNode, string][] = [
-    [<ChatCircleIcon size={18} />, "Chat with Bots that remember you and your work."],
+    [<ChatCircleIcon size={18} />, "Create Bots for your work. Each one remembers you and what it learns."],
     [<MicrophoneIcon size={18} />, "Hold ⌃Space in any app and say what you need."],
-    [<CursorClickIcon size={18} />, "Watch me do it on your Mac. Press Esc to stop me any time."],
+    [<CursorClickIcon size={18} />, "Watch a Bot do it on your Mac. Press Esc to stop it any time."],
   ];
   return (
     <div className="flex flex-col gap-5 px-8 pt-6 pb-7">
       <Face state="finished" />
       <div className="flex flex-col items-center gap-1.5 text-center">
-        <h2 className="m-0 text-x22 font-semibold tracking-tight">Hi, I'm Pronto</h2>
-        <p className="m-0 text-x15 text-ink-secondary">Tell me what to do, and it's done.</p>
+        <h2 className="m-0 text-x22 font-semibold tracking-tight">Welcome to Mellon</h2>
+        <p className="m-0 text-x15 text-ink-secondary">AI teammates that work in your apps.</p>
       </div>
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {points.map(([icon, text]) => (
@@ -176,7 +176,7 @@ function Welcome({ onNext }: { onNext: () => void }) {
         ))}
       </ul>
       <p className="m-0 text-x13 text-ink-tertiary">
-        First, pick the AI that replies for me. Then, to work in other apps, macOS needs your OK for a few things. I'll explain each one before macOS asks, so nothing comes as a surprise.
+        First, pick the AI your Bots use. Then, to work in other apps, Mellon needs your OK for a few things in macOS. Each one is explained before macOS asks, so nothing comes as a surprise.
       </p>
       <Button variant="primary" size="lg" onClick={onNext} className="self-center px-6">
         Let's set it up
@@ -196,8 +196,8 @@ function Replies({ onNext }: { onNext: () => void }) {
   return (
     <div className="flex min-h-0 flex-col gap-4 pt-5 pb-6">
       <div className="flex flex-col items-center gap-1 px-8 text-center">
-        <h2 className="m-0 text-x22 font-semibold tracking-tight">Pick the AI behind me</h2>
-        <p className="m-0 text-x14 text-ink-secondary">I need a model to think and reply. You can switch any time in Settings.</p>
+        <h2 className="m-0 text-x22 font-semibold tracking-tight">Pick the AI for your Bots</h2>
+        <p className="m-0 text-x14 text-ink-secondary">Your Bots use it to think and reply. You can switch any time in Settings.</p>
       </div>
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4">
         <div role="radiogroup" aria-label="Reply with" className="grid grid-cols-3 gap-2">
@@ -315,11 +315,11 @@ function Permissions({ onNext }: { onNext: () => void }) {
         {asked.has("screen") && access?.screen !== "granted" && (
           <div className="mt-3 flex items-center gap-3 rounded-[12px] bg-secondary px-4 py-3">
             <span className="flex-1 text-x13 text-ink-secondary">
-              Turned on Screen recording? macOS applies it after Pronto reopens. You'll come back right here.
+              Turned on Screen recording? macOS applies it after Mellon reopens. You'll come back right here.
             </span>
             <Button onClick={() => call("relaunch").catch(() => {})}>
               <ArrowClockwiseIcon size={14} />
-              Reopen Pronto
+              Reopen Mellon
             </Button>
           </div>
         )}
@@ -358,7 +358,7 @@ function Ready({ onDone }: { onDone: () => void }) {
         >
           <Switch checked={talk} label="Talk from any app" onChange={(on) => prefs.set({ talk: on })} />
         </Row>
-        <Row label="Open when the Mac starts" hint="So I'm ready when you need me">
+        <Row label="Open when the Mac starts" hint="So your Bots are ready, and routines run on time">
           <Switch
             checked={atLogin}
             label="Open when the Mac starts"
@@ -370,7 +370,7 @@ function Ready({ onDone }: { onDone: () => void }) {
         </Row>
       </Card>
       <Button variant="primary" size="lg" onClick={onDone} className="self-center px-6">
-        Start using Pronto
+        Start using Mellon
       </Button>
     </div>
   );

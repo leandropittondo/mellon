@@ -179,7 +179,7 @@ export function Picker() {
         </div>
         {axOff && (
           <div className="rounded-full bg-[#1c1c1c]/80 px-3 py-1 text-[12px] text-white/80">
-            Turn on Accessibility for Pronto in System Settings to pick single
+            Turn on Accessibility for Mellon in System Settings to pick single
             elements. Windows work now.
           </div>
         )}

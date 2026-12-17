@@ -1,8 +1,8 @@
 {
-  "name": "pronto",
+  "name": "mellon",
   "private": true,
   "version": "0.1.0",
-  "description": "Pronto: AI teammates you own",
+  "description": "Mellon: AI teammates you own",
   "type": "module",
   "scripts": {
     "dev": "vite",

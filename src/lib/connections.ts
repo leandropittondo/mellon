@@ -80,7 +80,7 @@ class Provider implements OAuthClientProvider {
   }
   get clientMetadata() {
     return {
-      client_name: "Pronto",
+      client_name: "Mellon",
       redirect_uris: [REDIRECT],
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
@@ -150,7 +150,7 @@ async function open(c: Pick<Connection, "id" | "url" | "appId">, signIn: boolean
   const provider = new Provider(c.id, app?.scope, signIn);
   const { token, tokens } = await secretOf(c.id);
   const connect = async () => {
-    const client = new Client({ name: "Pronto", version: "0.1.0" });
+    const client = new Client({ name: "Mellon", version: "0.1.0" });
     const options = token ? { requestInit: { headers: { Authorization: `Bearer ${token}` } } } : { authProvider: provider };
     await client.connect(new StreamableHTTPClientTransport(new URL(c.url), { ...options, fetch: appFetch }));
     return client;
@@ -292,7 +292,7 @@ export async function connectForBot(
   const ok = await ask(
     {
       title: `Connect ${name}?`,
-      detail: `${url}\n\nIf it has a sign-in, it opens in your browser. Your Bots will read what it answers and can use what it offers.${app ? "" : " This address isn't in Pronto's list: connect it only if you trust it."}`,
+      detail: `${url}\n\nIf it has a sign-in, it opens in your browser. Your Bots will read what it answers and can use what it offers.${app ? "" : " This address isn't in Mellon's list: connect it only if you trust it."}`,
       allow: "Connect",
     },
     signal,
@@ -314,7 +314,7 @@ export async function connectForBot(
     if (signal.aborted) return { ok: false, result: "Stopped by the user." };
     if (e instanceof ClientNeeded) {
       showForm(true);
-      return { ok: false, result: `${name} only lets in apps it has registered, and Pronto isn't one yet. The user has to ask ${name} for an OAuth client ID for Pronto, with the redirect address ${REDIRECT}. Connect apps is open with a place for it. Never ask for it in the chat.` };
+      return { ok: false, result: `${name} only lets in apps it has registered, and Mellon isn't one yet. The user has to ask ${name} for an OAuth client ID for Mellon, with the redirect address ${REDIRECT}. Connect apps is open with a place for it. Never ask for it in the chat.` };
     }
     throw e;
   } finally {

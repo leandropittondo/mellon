@@ -135,8 +135,8 @@ export function Composer({
 
   useEffect(() => {
     const onFiles = (e: Event) => addFiles((e as CustomEvent<File[]>).detail);
-    window.addEventListener("pronto:files", onFiles);
-    return () => window.removeEventListener("pronto:files", onFiles);
+    window.addEventListener("mellon:files", onFiles);
+    return () => window.removeEventListener("mellon:files", onFiles);
   });
 
   useEffect(() => {
@@ -214,13 +214,13 @@ export function Composer({
       const text = (e as CustomEvent<string>).detail;
       editor?.chain().setContent(`<p>${text}</p>`, { emitUpdate: true }).focus("end").run();
     };
-    window.addEventListener("pronto:focus-composer", focus);
-    window.addEventListener("pronto:dictate", dictate);
-    window.addEventListener("pronto:prefill", prefill);
+    window.addEventListener("mellon:focus-composer", focus);
+    window.addEventListener("mellon:dictate", dictate);
+    window.addEventListener("mellon:prefill", prefill);
     return () => {
-      window.removeEventListener("pronto:focus-composer", focus);
-      window.removeEventListener("pronto:dictate", dictate);
-      window.removeEventListener("pronto:prefill", prefill);
+      window.removeEventListener("mellon:focus-composer", focus);
+      window.removeEventListener("mellon:dictate", dictate);
+      window.removeEventListener("mellon:prefill", prefill);
     };
   }, [editor]);
 

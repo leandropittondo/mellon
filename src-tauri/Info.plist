@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Pronto listens while you dictate, or hold the keys to talk to a Bot.</string>
+  <string>Mellon listens while you dictate, or hold the keys to talk to a Bot.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Pronto turns what you say into text.</string>
+  <string>Mellon turns what you say into text.</string>
 </dict>
 </plist>

@@ -23,7 +23,7 @@ export const prefs = createStore(
     /** Hold the shortcut in any app and say what to do (see talk.ts). */
     /** False until the welcome guide is done or closed (see Onboarding.tsx). */
     onboarded: false,
-    /** The guide's step, kept so it comes back after Pronto reopens. */
+    /** The guide's step, kept so it comes back after Mellon reopens. */
     onboardStep: 0,
     talk: false,
     /** "do" uses the app, "show" points and explains, "rehearse" only shows
@@ -43,7 +43,7 @@ export const prefs = createStore(
      * Kept so an old saved value can be found and moved. */
     apiKey: "",
   },
-  "pronto:prefs",
+  "mellon:prefs",
 );
 
 export const botStore = createStore(
@@ -55,7 +55,7 @@ export const botStore = createStore(
     /** Folders in the list of Bots. A Bot sits in one folder at most. */
     sections: [] as Folder[],
   },
-  "pronto:bots",
+  "mellon:bots",
 );
 
 export const ui = createStore({
