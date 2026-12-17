@@ -5,7 +5,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { prefs, ui, type Rule } from "../../lib/app";
 import { apiKeyHint, deleteApiKey, type KeyProvider, saveApiKey } from "../../lib/apiKey";
 import { claudeStatus, type ClaudeStatus } from "../../lib/claudeCode";
@@ -219,7 +219,7 @@ export function PermissionsPane() {
               <Button
                 onClick={() => {
                   ui.set({ settingsOpen: false });
-                  prefs.set({ onboarded: false, onboardStep: 1 });
+                  prefs.set({ onboarded: false, onboardStep: 2 });
                 }}
               >
                 Review
@@ -341,27 +341,49 @@ function ModelSection() {
             ]}
           />
         </Row>
-        {replyWith === "claude-code" ? (
-          <ClaudeCodePanel />
-        ) : replyWith === "openrouter" ? (
-          <ApiKeyPanel
-            key="openrouter"
-            provider="openrouter"
-            label="OpenRouter API key"
-            about="Your Bots reply with DeepSeek V4.1 Flash, paid with your OpenRouter credits. The key is kept in your system Keychain."
-            placeholder="sk-or-..."
-          />
-        ) : (
-          <ApiKeyPanel
-            key="anthropic"
-            provider="anthropic"
-            label="Anthropic API key"
-            about="Your Bots reply with Claude using this key. It is kept in your system Keychain."
-            placeholder="sk-ant-..."
-          />
-        )}
+        <ReplyPanel replyWith={replyWith} />
       </Card>
     </Section>
+  );
+}
+
+/** What the chosen way of replying needs: a key, or Claude Code signed in. */
+export function ReplyPanel({ replyWith }: { replyWith: "openrouter" | "claude-code" | "api-key" }) {
+  if (replyWith === "claude-code") return <ClaudeCodePanel />;
+  if (replyWith === "openrouter")
+    return (
+      <ApiKeyPanel
+        key="openrouter"
+        provider="openrouter"
+        label="OpenRouter API key"
+        about={
+          <>
+            Your Bots reply with DeepSeek V4.1 Flash, paid with your OpenRouter credits. Get a key at{" "}
+            <a className="text-accent underline" href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">
+              openrouter.ai/keys
+            </a>
+            . It is kept in your system Keychain.
+          </>
+        }
+        placeholder="sk-or-..."
+      />
+    );
+  return (
+    <ApiKeyPanel
+      key="anthropic"
+      provider="anthropic"
+      label="Anthropic API key"
+      about={
+        <>
+          Your Bots reply with Claude using this key. Get one at{" "}
+          <a className="text-accent underline" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">
+            console.anthropic.com
+          </a>
+          . It is kept in your system Keychain.
+        </>
+      }
+      placeholder="sk-ant-..."
+    />
   );
 }
 
@@ -375,7 +397,7 @@ function ApiKeyPanel({
 }: {
   provider: KeyProvider;
   label: string;
-  about: string;
+  about: ReactNode;
   placeholder: string;
 }) {
   const [hint, setHint] = useState<string | null | undefined>(undefined);

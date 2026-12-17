@@ -1,6 +1,7 @@
 import { Dialog as Base } from "@base-ui/react/dialog";
 import {
   ArrowClockwiseIcon,
+  CaretLeftIcon,
   BellIcon,
   ChatCircleIcon,
   CheckCircleIcon,
@@ -18,19 +19,21 @@ import type { MascotState } from "../lib/mascot";
 import { useStore } from "../lib/store";
 import { call, isTauri } from "../lib/tauri";
 import { AvatarShape } from "./BotAvatar";
+import { ReplyPanel } from "./settings/panes";
 import { Card, Row } from "./settings/parts";
 import { Button } from "./ui/Button";
 import { Kbd, Switch } from "./ui/Controls";
 import { Dialog } from "./ui/Dialog";
 
-// The first time Pronto opens: who it is, then each macOS permission explained
-// before macOS asks for it, so no system prompt comes as a surprise. It opens
-// again from Settings, Permissions. Its step is saved, because turning on
+// The first time Pronto opens: who it is, the AI that replies, then each macOS
+// permission explained before macOS asks for it, so no system prompt comes as a
+// surprise. It opens again from Settings, Permissions. Its step is saved, because turning on
 // Screen Recording needs Pronto to reopen.
 
 type State = "granted" | "ask" | "denied";
 type Which = "notifications" | "voice" | "accessibility" | "screen";
 type Access = Record<Which, State>;
+type ReplyWith = ReturnType<typeof prefs.get>["replyWith"];
 
 const ASKS: { id: Which; icon: ReactNode; title: string; why: string }[] = [
   {
@@ -70,8 +73,17 @@ export function Onboarding() {
   return (
     <Dialog open={!onboarded} onOpenChange={(o) => !o && done()} size="lg">
       <Base.Title className="sr-only">Welcome to Pronto</Base.Title>
+      {step > 0 && (
+        <button
+          aria-label="Back"
+          onClick={() => go(step - 1)}
+          className="absolute top-3 left-3 z-10 flex size-8 items-center justify-center rounded-full text-ink-tertiary transition-colors duration-[120ms] outline-none hover:bg-hover hover:text-ink"
+        >
+          <CaretLeftIcon size={16} />
+        </button>
+      )}
       <div className="flex justify-center gap-1.5 pt-5">
-        {[0, 1, 2].map((i) => (
+        {[0, 1, 2, 3].map((i) => (
           <span
             key={i}
             className={`h-1.5 rounded-full transition-all duration-300 ${i === step ? "w-5 bg-ink" : "w-1.5 bg-active"}`}
@@ -88,8 +100,9 @@ export function Onboarding() {
           className="flex min-h-0 flex-col"
         >
           {step === 0 && <Welcome onNext={() => go(1)} />}
-          {step === 1 && <Permissions onNext={() => go(2)} />}
-          {step >= 2 && <Ready onDone={done} />}
+          {step === 1 && <Replies onNext={() => go(2)} />}
+          {step === 2 && <Permissions onNext={() => go(3)} />}
+          {step >= 3 && <Ready onDone={done} />}
         </motion.div>
       </AnimatePresence>
     </Dialog>
@@ -131,11 +144,63 @@ function Welcome({ onNext }: { onNext: () => void }) {
         ))}
       </ul>
       <p className="m-0 text-x13 text-ink-tertiary">
-        To work in other apps, macOS needs your OK for a few things. I'll explain each one before macOS asks, so nothing comes as a surprise.
+        First, pick the AI that replies for me. Then, to work in other apps, macOS needs your OK for a few things. I'll explain each one before macOS asks, so nothing comes as a surprise.
       </p>
       <Button variant="primary" size="lg" onClick={onNext} className="self-center px-6">
         Let's set it up
       </Button>
+    </div>
+  );
+}
+
+const REPLIES: { id: ReplyWith; title: string; about: string }[] = [
+  { id: "openrouter", title: "OpenRouter", about: "Fast and low cost. Pay as you go with your OpenRouter credits." },
+  { id: "claude-code", title: "Your Claude plan", about: "Claude through Claude Code, with your Pro or Max plan." },
+  { id: "api-key", title: "Anthropic API key", about: "Claude, paid per use with your own key." },
+];
+
+function Replies({ onNext }: { onNext: () => void }) {
+  const replyWith = useStore(prefs, (s) => s.replyWith);
+  return (
+    <div className="flex min-h-0 flex-col gap-4 pt-5 pb-6">
+      <div className="flex flex-col items-center gap-1 px-8 text-center">
+        <h2 className="m-0 text-x22 font-semibold tracking-tight">Pick the AI behind me</h2>
+        <p className="m-0 text-x14 text-ink-secondary">I need a model to think and reply. You can switch any time in Settings.</p>
+      </div>
+      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4">
+        <div role="radiogroup" aria-label="Reply with" className="grid grid-cols-3 gap-2">
+          {REPLIES.map((r) => {
+            const on = r.id === replyWith;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => prefs.set({ replyWith: r.id })}
+                className={`flex flex-col gap-1 rounded-[14px] px-3.5 py-3 text-left transition-colors duration-[120ms] outline-none ${
+                  on ? "bg-accent-soft shadow-[inset_0_0_0_1.5px_var(--c-accent)]" : "bg-secondary hover:bg-secondary-hover"
+                }`}
+              >
+                <span className={`text-x14 font-medium ${on ? "text-accent" : "text-ink"}`}>{r.title}</span>
+                <span className="text-x13 leading-[18px] text-ink-tertiary">{r.about}</span>
+              </button>
+            );
+          })}
+        </div>
+        <Card>
+          <ReplyPanel replyWith={replyWith} />
+        </Card>
+        <p className="m-0 flex gap-2 px-1 text-x13 text-ink-tertiary">
+          <KeyIcon size={16} className="mt-px shrink-0" />
+          When you save a key, macOS may ask for your Mac password to keep it in the Keychain. Choose Always Allow, and it won't ask again.
+        </p>
+      </div>
+      <div className="flex justify-end px-6">
+        <Button variant="primary" size="lg" onClick={onNext} className="px-6">
+          Continue
+        </Button>
+      </div>
     </div>
   );
 }
@@ -226,10 +291,6 @@ function Permissions({ onNext }: { onNext: () => void }) {
             </Button>
           </div>
         )}
-        <p className="m-0 mt-3 flex gap-2 px-1 text-x13 text-ink-tertiary">
-          <KeyIcon size={16} className="mt-px shrink-0" />
-          When you save a key, macOS may ask for your Mac password to keep it in the Keychain. Choose Always Allow, and it won't ask again.
-        </p>
       </div>
       <div className="flex items-center justify-between px-6">
         <span className="text-x13 text-ink-tertiary">{access ? `${allowed} of ${ASKS.length} allowed` : ""}</span>
