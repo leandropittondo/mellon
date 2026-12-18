@@ -48,7 +48,7 @@ const ASKS: { id: Which; icon: ReactNode; title: string; why: string }[] = [
     id: "voice",
     icon: <MicrophoneIcon size={20} />,
     title: "Microphone and speech",
-    why: "To talk to your Bots. Mellon only listens while you hold the keys or dictate.",
+    why: "To talk to your Bots and write down meetings. Mellon only listens while you hold the keys, dictate or record.",
   },
   {
     id: "accessibility",
