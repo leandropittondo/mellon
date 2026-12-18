@@ -36,6 +36,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    },
     "resources": {
       "sounds/tick.wav": "tick.wav",
       "sounds/chime.wav": "chime.wav",

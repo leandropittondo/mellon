@@ -147,7 +147,7 @@ const recent = () =>
     .map((m) => m.content);
 
 /** The language to listen in, as macOS names it. */
-function language(heard = languageOf(statusText(recent()))) {
+export function language(heard = languageOf(statusText(recent()))) {
   const { talkLanguage } = prefs.get();
   return talkLanguage === "auto" ? heard : talkLanguage;
 }

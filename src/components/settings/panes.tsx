@@ -17,6 +17,7 @@ import { Button } from "../ui/Button";
 import { Kbd, Select, Switch, TextInput } from "../ui/Controls";
 import { toast } from "../ui/Toast";
 import { Card, Row, Section } from "./parts";
+import { MeetingsSection } from "./MeetingsSection";
 import { TalkSection } from "./TalkSection";
 
 type Prefs = ReturnType<typeof prefs.get>;
@@ -97,6 +98,7 @@ export function GeneralPane() {
         </Card>
       </Section>
       <TalkSection />
+      <MeetingsSection />
       <Section title="In the background" footer="Routines run only while Mellon is open, with or without its window.">
         <Card>
           <Row label="Keep running when the window is closed" hint="Quit with ⌘Q">

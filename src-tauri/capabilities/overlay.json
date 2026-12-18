@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
   "description": "The Bot and the pill on top of other apps: events only",
-  "windows": ["buddy", "pill"],
+  "windows": ["buddy", "pill", "recorder"],
   "permissions": ["core:default"]
 }

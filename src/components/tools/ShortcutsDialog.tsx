@@ -15,6 +15,7 @@ export function ShortcutsDialog() {
         ["Settings", ["⌘", ","]],
         ["Summon", ["⌥", "Space"]],
         ["Talk from any app (hold)", ["⌃", "Space"]],
+        ["Record or stop a meeting", ["⌥", "M"]],
         ["Keyboard shortcuts", ["⌘", "/"]],
       ],
     ],
