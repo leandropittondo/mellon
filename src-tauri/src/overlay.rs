@@ -1,15 +1,19 @@
 //! What shows on top of every app while a Bot is asked to do something from
 //! anywhere: the Bot itself and what it points at (a click-through window over
 //! one display), and a small pill with its words, its questions and Stop.
-//! Both are panels that never take the focus from the app in use.
+//! Both are panels that never take the focus from the app in use, and so is the
+//! pill of a meeting being recorded.
 
 use serde::Serialize;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 const BUDDY: &str = "buddy";
 const PILL: &str = "pill";
+const RECORDER: &str = "recorder";
 /// Above the Dock, where it covers the least of the app in use.
 const BOTTOM: f64 = 84.0;
+/// From the Dock, or from the edge of the screen, to the recorder's pill.
+const RECORDER_BOTTOM: f64 = 4.0;
 
 /// A display, in screen points.
 #[derive(Serialize, Clone, Copy)]
@@ -24,32 +28,69 @@ pub struct Place {
 #[tauri::command(async)]
 pub fn overlay_open(app: AppHandle) -> Result<(), String> {
     for (label, w, h) in [(BUDDY, 800.0, 600.0), (PILL, 380.0, 60.0)] {
-        if app.get_webview_window(label).is_some() {
-            continue;
-        }
-        let win = WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?overlay={label}").into()))
-            .title("Mellon")
-            .inner_size(w, h)
-            .transparent(true)
-            .decorations(false)
-            .shadow(false)
-            .resizable(false)
-            .skip_taskbar(true)
-            .always_on_top(true)
-            .visible_on_all_workspaces(true)
-            .accept_first_mouse(true)
-            .focused(false)
-            .visible(false)
-            .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
-            .build()
-            .map_err(|e| e.to_string())?;
-        if label == BUDDY {
-            win.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
-        }
-        #[cfg(target_os = "macos")]
-        on_main(&win, as_panel)?;
+        make(&app, label, w, h)?;
     }
     Ok(())
+}
+
+fn make(app: &AppHandle, label: &str, w: f64, h: f64) -> Result<(), String> {
+    if app.get_webview_window(label).is_some() {
+        return Ok(());
+    }
+    let win = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html?overlay={label}").into()))
+        .title("Mellon")
+        .inner_size(w, h)
+        .transparent(true)
+        .decorations(false)
+        .shadow(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible_on_all_workspaces(true)
+        .accept_first_mouse(true)
+        .focused(false)
+        .visible(false)
+        // The others in a call don't see the recorder when the screen is shared.
+        .content_protected(label == RECORDER)
+        .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+        .build()
+        .map_err(|e| e.to_string())?;
+    if label == BUDDY {
+        win.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    on_main(&win, as_panel)?;
+    Ok(())
+}
+
+/// Shows the recorder's pill on the display with this point, or hides it. Made
+/// hidden the first time, so it shows without a wait.
+#[tauri::command(async)]
+pub fn recorder_show(app: AppHandle, at: Option<(f64, f64)>) -> Result<(), String> {
+    make(&app, RECORDER, 90.0, 52.0)?;
+    let win = window(&app, RECORDER)?;
+    let Some((x, y)) = at else { return win.hide().map_err(|e| e.to_string()) };
+    let monitors = win.available_monitors().map_err(|e| e.to_string())?;
+    let all: Vec<Place> = monitors.iter().map(|m| place(*m.position(), *m.size(), m.scale_factor())).collect();
+    let on = display(&all, x, y).ok_or("No display.")?;
+    // Without the Dock and the menu bar.
+    let free = monitors
+        .iter()
+        .find(|m| (m.position().to_logical::<f64>(m.scale_factor()).x - on.x).abs() < 1.0 && (m.position().to_logical::<f64>(m.scale_factor()).y - on.y).abs() < 1.0)
+        .map_or(on, |m| place(m.work_area().position, m.work_area().size, m.scale_factor()));
+    let size = win.outer_size().map_err(|e| e.to_string())?.to_logical::<f64>(win.scale_factor().unwrap_or(1.0));
+    win.set_position(LogicalPosition::new(on.x + (on.w - size.width) / 2.0, free.y + free.h - RECORDER_BOTTOM - size.height)).map_err(|e| e.to_string())?;
+    show(&win)
+}
+
+fn place(p: tauri::PhysicalPosition<i32>, s: tauri::PhysicalSize<u32>, scale: f64) -> Place {
+    let (p, s) = (p.to_logical::<f64>(scale), s.to_logical::<f64>(scale));
+    Place { x: p.x, y: p.y, w: s.width, h: s.height }
+}
+
+#[tauri::command(async)]
+pub fn recorder_fit(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
+    fit(&window(&app, RECORDER)?, w, h)
 }
 
 fn window(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
@@ -65,10 +106,7 @@ pub fn overlay_place(app: AppHandle, x: f64, y: f64) -> Result<Place, String> {
         .available_monitors()
         .map_err(|e| e.to_string())?
         .iter()
-        .map(|m| {
-            let (p, s) = (m.position().to_logical::<f64>(m.scale_factor()), m.size().to_logical::<f64>(m.scale_factor()));
-            Place { x: p.x, y: p.y, w: s.width, h: s.height }
-        })
+        .map(|m| place(*m.position(), *m.size(), m.scale_factor()))
         .collect();
     let at = display(&all, x, y).ok_or("No display.")?;
     buddy.set_size(LogicalSize::new(at.w, at.h)).map_err(|e| e.to_string())?;
@@ -90,7 +128,10 @@ fn display(all: &[Place], x: f64, y: f64) -> Option<Place> {
 /// its bottom where they are.
 #[tauri::command(async)]
 pub fn overlay_pill(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
-    let pill = window(&app, PILL)?;
+    fit(&window(&app, PILL)?, w, h)
+}
+
+fn fit(pill: &WebviewWindow, w: f64, h: f64) -> Result<(), String> {
     let scale = pill.scale_factor().map_err(|e| e.to_string())?;
     let size = pill.outer_size().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
     let at = pill.outer_position().map_err(|e| e.to_string())?.to_logical::<f64>(scale);

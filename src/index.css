@@ -853,6 +853,49 @@ html.picker-root #root {
   background: transparent !important;
 }
 
+/* The recorder opens from a small bar into its pill, and closes back into it. */
+.recorder-pill {
+  width: 40px;
+  height: 8px;
+  opacity: 0;
+  transition:
+    width 260ms var(--ease-sharp),
+    height 260ms var(--ease-sharp),
+    opacity 200ms ease,
+    background-color 150ms ease;
+}
+.recorder-pill:not([data-phase="idle"]) {
+  width: 66px;
+  height: 29px;
+  opacity: 1;
+}
+.recorder-in {
+  transition: opacity 160ms ease;
+}
+[data-phase="idle"] > .recorder-in {
+  opacity: 0;
+}
+.recorder-card {
+  animation: recorder-card 220ms var(--ease-sharp);
+}
+.line-in {
+  animation: recorder-card 180ms var(--ease-sharp);
+}
+@media (prefers-reduced-motion: reduce) {
+  .recorder-pill,
+  .recorder-card,
+  .line-in {
+    animation: none;
+    transition: none;
+  }
+}
+@keyframes recorder-card {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
 /* Where a Bot clicks, and what it draws, over the other apps. */
 .talk-pulse {
   animation: talk-pulse 500ms ease-out forwards;

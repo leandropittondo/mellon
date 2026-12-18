@@ -12,6 +12,10 @@ use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 static KEEP_RUNNING: AtomicBool = AtomicBool::new(true);
 const TRAY: &str = "main";
+const RECORD: &str = "Record Meeting";
+
+/// The menu bar's item that starts and stops a recording.
+struct Record(MenuItem<tauri::Wry>);
 
 pub fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -25,8 +29,9 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Mellon", true, None::<&str>)?;
     let chat = MenuItem::with_id(app, "new-chat", "New Chat", true, None::<&str>)?;
     let summon = MenuItem::with_id(app, "summon", "Summon", true, None::<&str>)?;
+    let record = MenuItem::with_id(app, "meeting", RECORD, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Mellon", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &chat, &summon, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &chat, &summon, &record, &PredefinedMenuItem::separator(app)?, &quit])?;
     let tray = TrayIconBuilder::with_id(TRAY)
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .tooltip("Mellon")
@@ -42,10 +47,15 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
                 show_main(app);
                 let _ = app.emit_to("main", "desktop:summon", ());
             }
+            // Mellon's window stays as it is: the pill shows that it records.
+            "meeting" => {
+                let _ = app.emit_to("main", "desktop:meeting", ());
+            }
             "quit" => app.exit(0),
             _ => {}
         })
         .build(app)?;
+    app.manage(Record(record));
     // The interface turns it on once it has read the setting.
     tray.set_visible(false)?;
 
@@ -86,6 +96,11 @@ pub fn desktop_sync(app: AppHandle, menu_bar: bool, keep_running: bool) -> Resul
         tray.set_visible(menu_bar).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+#[tauri::command]
+pub fn desktop_recording(app: AppHandle, on: bool) -> Result<(), String> {
+    app.state::<Record>().0.set_text(if on { "Stop Recording" } else { RECORD }).map_err(|e| e.to_string())
 }
 
 /// A name that is only a file name, whatever was asked for.

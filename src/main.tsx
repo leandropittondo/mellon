@@ -12,6 +12,8 @@ import { isPickerWindow } from "./lib/picker";
 import { Picker } from "./components/tools/Picker";
 import { ComputerHud, hudText } from "./components/tools/ComputerUse";
 import { Overlay, overlayName } from "./components/tools/TalkOverlay";
+import { MeetingsWindow, notesParam } from "./components/meetings/MeetingsWindow";
+import { RecorderPill } from "./components/meetings/RecorderPill";
 import { Button } from "./components/ui/Button";
 import { FirstRun } from "./components/Onboarding";
 import { prefs } from "./lib/app";
@@ -19,6 +21,7 @@ import { loadChats } from "./lib/chats";
 import { connections } from "./lib/connections";
 import { initDesktop } from "./lib/desktop";
 import { library } from "./lib/library";
+import { initMeetings, meetings } from "./lib/meetings";
 import { routines, runDue } from "./lib/routines";
 import { finishBeforeClosing } from "./lib/runs";
 import { skills } from "./lib/skills";
@@ -32,6 +35,8 @@ const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement)
 const show = (what: React.ReactNode) => root.render(<React.StrictMode>{what}</React.StrictMode>);
 
 if (hudText) show(<ComputerHud />);
+else if (overlayName === "recorder") show(<RecorderPill />);
+else if (notesParam !== null) void meetings.load().then(() => show(<MeetingsWindow />), (e) => show(<LoadFailed error={e} />));
 else if (overlayName) show(<Overlay />);
 else if (isPickerWindow) show(<Picker />);
 else void start();
@@ -42,7 +47,7 @@ async function start() {
   initGlobalShortcut();
   initMascotIdle();
   try {
-    await Promise.all([library, routines, skills, connections, usage].map((c) => c.load()));
+    await Promise.all([library, routines, skills, connections, usage, meetings].map((c) => c.load()));
     await loadChats();
   } catch (e) {
     // Without the saved chats nothing may be written over them.
@@ -59,6 +64,7 @@ async function start() {
     openChat: goTo,
   }).catch(console.error);
   initTalk().catch(console.error);
+  initMeetings().catch(console.error);
   if (isTauri) finishBeforeClosing().catch(console.error);
   if (isMainWindow) runDue();
 }

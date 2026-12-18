@@ -33,6 +33,10 @@ export const prefs = createStore(
     talkLanguage: "auto",
     talkAloud: false,
     notificationSound: "tick",
+    /** ⌥M starts and stops recording a meeting (see meetings.ts). */
+    meetingShortcut: true,
+    /** The language spoken in meetings; "auto" is the one you talk to Bots in. */
+    meetingLanguage: "auto",
     /** The list of Bots on the left. */
     railOpen: true,
     /** Who replies: DeepSeek through an OpenRouter key ("openrouter"), the

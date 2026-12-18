@@ -6,6 +6,7 @@
     "main",
     "bot-*",
     "picker",
+    "notes",
     "hud-*"
   ],
   "permissions": [

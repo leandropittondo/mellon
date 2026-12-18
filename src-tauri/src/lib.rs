@@ -6,6 +6,7 @@ mod computer;
 mod db;
 mod desktop;
 mod keychain;
+mod meeting;
 mod notify;
 mod oauth;
 mod overlay;
@@ -70,6 +71,11 @@ pub fn run() {
             overlay::overlay_place,
             overlay::overlay_pill,
             overlay::overlay_hide,
+            overlay::recorder_show,
+            overlay::recorder_fit,
+            meeting::meeting_start,
+            meeting::meeting_language,
+            meeting::meeting_stop,
             voice::voice_access,
             permissions::permissions,
             permissions::permission_ask,
@@ -89,6 +95,7 @@ pub fn run() {
             db::db_load,
             db::db_write,
             desktop::desktop_sync,
+            desktop::desktop_recording,
             desktop::save_download,
             notify::notify,
             oauth::oauth_wait,

@@ -18,6 +18,7 @@ You bring the AI. Mellon works with your own OpenRouter key, your Claude plan or
 
 - **Talk from any app.** Hold <kbd>⌃</kbd> <kbd>Space</kbd> anywhere, say "reply to this email saying I'll be late", and watch the Bot do it on screen. Simple commands such as "undo" or "scroll down" run at once, without the AI. Press <kbd>Esc</kbd> to stop it.
 - **Use your Mac's apps.** A Bot sees the app it works in and controls it. It asks before acting, following the review mode you choose, and it never touches passwords or System Settings.
+- **Write down meetings.** Press <kbd>⌥</kbd> <kbd>M</kbd> in any app, and again to stop. You and the others are transcribed on your Mac, no audio is kept, and your sound devices stay as they are. A Bot can read the transcripts when you ask. Needs macOS 26.
 - **Chat with Bots that remember.** Each Bot has its own chats, memory and skills you teach it. Several Bots can reply at once.
 - **Connect your apps.** Gmail, Notion, Linear, GitHub and other services connect through MCP, signed in from your browser.
 - **Routines.** Bots work at set times, for example a morning summary, and stay quiet when there is nothing new.
@@ -29,7 +30,7 @@ You bring the AI. Mellon works with your own OpenRouter key, your Claude plan or
 
 Mellon runs on macOS. Talking from any app and using other apps work only on a Mac for now. There is no signed download yet, so you build it from source.
 
-You need [Node.js](https://nodejs.org) 20 or later, [pnpm](https://pnpm.io) and [Rust](https://rustup.rs).
+You need [Node.js](https://nodejs.org) 20 or later, [pnpm](https://pnpm.io) and [Rust](https://rustup.rs). Recording meetings also needs Xcode 26 or later when you build.
 
 ```sh
 git clone https://github.com/leandropittondo/mellon.git
@@ -66,7 +67,8 @@ Each one is optional. Without it, only the feature that needs it is off.
 | Permission | What it is for |
 | --- | --- |
 | Notifications | To tell you when a Bot finishes or needs an answer |
-| Microphone and speech recognition | To talk to a Bot |
+| Microphone and speech recognition | To talk to a Bot, and to write down your side of a meeting |
+| System audio recording | To write down what the others say in a meeting |
 | Accessibility | To click and type in other apps |
 | Screen recording | To see the app a Bot works in |
 
@@ -77,6 +79,7 @@ You can review them later in **Settings > Permissions**.
 - Chats, memory and files stay on your Mac.
 - What a Bot needs to reply goes to the AI you chose: your messages and, when it uses an app, pictures of that app.
 - Speech is turned into text on your Mac when macOS supports your language. Otherwise macOS sends it to Apple.
+- Meetings are always transcribed on your Mac. A transcript goes to the AI you chose only when a Bot reads it.
 - Mellon has no analytics or tracking.
 
 ## Hosted version
