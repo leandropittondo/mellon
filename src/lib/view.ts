@@ -1,9 +1,9 @@
 import { botStore, prefs } from "./app";
-import { chats, lastAt } from "./chats";
+import { chats, lastAt, mainChat } from "./chats";
 import { createStore } from "./store";
 
-// What this window shows: the Bot, and for each Bot its open chat and its tabs.
-// A Bot with no open chat shows the home screen, and sending starts a new chat.
+// What this window shows: the Bot, and for each Bot its open chat. A Bot with no
+// open chat shows the home screen, and sending starts a new chat.
 
 function firstBot() {
   const { bots, hidden } = botStore.get();
@@ -14,14 +14,12 @@ function firstBot() {
 export const view = createStore({
   botId: firstBot(),
   open: {} as Record<string, string | undefined>,
-  /** Closing a tab keeps the chat. */
-  tabs: {} as Record<string, string[]>,
 });
 
 // Bots visited, for Command [ and Command ].
 const trail = { ids: [view.get().botId], at: 0 };
 
-export function selectBot(id: string) {
+function selectBot(id: string) {
   if (trail.ids[trail.at] !== id) {
     trail.ids = [...trail.ids.slice(0, trail.at + 1), id].slice(-50);
     trail.at = trail.ids.length - 1;
@@ -36,15 +34,8 @@ export function walk(by: number) {
   if (botStore.get().bots.some((b) => b.id === trail.ids[next])) view.set({ botId: trail.ids[next] });
 }
 
-export function addTab(botId: string, chatId: string) {
-  const mine = view.get().tabs[botId] ?? [];
-  if (!mine.includes(chatId)) view.set((v) => ({ tabs: { ...v.tabs, [botId]: [...mine, chatId] } }));
-}
-
 export function openChat(botId: string, chatId: string | undefined) {
   view.set((v) => ({ open: { ...v.open, [botId]: chatId } }));
-  if (!chatId) return;
-  addTab(botId, chatId);
   if (chats.get(chatId)?.archived) chats.update(chatId, { archived: false });
 }
 
@@ -57,24 +48,15 @@ export function goTo(chatId: string, messageId?: string) {
   if (messageId) setTimeout(() => window.dispatchEvent(new CustomEvent("mellon:show-message", { detail: messageId })), 60);
 }
 
-/** Closing the tab on screen moves to its neighbour, or to a new chat. */
-export function closeTab(botId: string, chatId: string) {
-  const { tabs, open } = view.get();
-  const list = tabs[botId] ?? [];
-  const rest = list.filter((x) => x !== chatId);
-  view.set({ tabs: { ...tabs, [botId]: rest } });
-  if (open[botId] === chatId) openChat(botId, rest[Math.min(list.indexOf(chatId), rest.length - 1)]);
-}
-
-/** From the list, a Bot opens where you left it: its open chat, else its latest. */
+/** A Bot opens on its conversation, or on the chat with the news when it has
+ * some, such as a routine's. */
 export function pickBot(id: string) {
+  const news = botStore.get().unread.includes(id);
   selectBot(id);
-  const { open, tabs } = view.get();
-  if (open[id]) return;
-  const mine = chats.all().filter((c) => c.botId === id && !c.archived);
-  const latest = mine.sort((a, b) => lastAt(a) - lastAt(b))[mine.length - 1]?.id;
-  const last = tabs[id]?.[tabs[id].length - 1] ?? latest;
-  if (last) openChat(id, last);
+  const mine = chats.all().filter((c) => c.botId === id && !c.archived && c.messages.length);
+  const chat = news ? mine.sort((a, b) => lastAt(b) - lastAt(a))[0] : mainChat(id);
+  openChat(id, chat?.id);
+  if (news) botStore.set((s) => ({ unread: s.unread.filter((x) => x !== id) }));
 }
 
 /** True when the person is looking at this chat. */

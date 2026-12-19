@@ -9,7 +9,7 @@ import { notify } from "./desktop";
 import { keepAttachment } from "./images";
 import { getMascot, setMascot } from "./mascot";
 import { open as questions } from "./questions";
-import { addTab, isOnScreen, openChat, view } from "./view";
+import { isOnScreen, openChat, view } from "./view";
 
 // Sends messages and runs the replies. Each chat has one reply at a time, and
 // different chats reply at the same time. Messages sent meanwhile wait in line.
@@ -81,7 +81,6 @@ export async function run(
   const ctrl = new AbortController();
   if (routine || from?.unattended) unattended.add(ctrl.signal);
   running.set((s) => ({ chats: { ...s.chats, [chatId]: { botId, stop: () => ctrl.abort() } } }));
-  if (!routine) addTab(botId, chatId);
   chats.update(chatId, (c) => ({
     ...c,
     messages: [...c.messages, userMsg, { id: replyId, role: "assistant", content: "", pending: true, at: Date.now() }],
