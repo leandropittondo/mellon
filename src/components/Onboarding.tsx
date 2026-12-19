@@ -225,7 +225,7 @@ function Replies({ onNext }: { onNext: () => void }) {
         </Card>
         <p className="m-0 flex gap-2 px-1 text-x13 text-ink-tertiary">
           <KeyIcon size={16} className="mt-px shrink-0" />
-          When you save a key, macOS may ask for your Mac password to keep it in the Keychain. Choose Always Allow, and it won't ask again.
+          macOS may ask for your Mac password when you save a key, or when a Bot first uses it. Choose Always Allow, and it won't ask again.
         </p>
       </div>
       <div className="flex justify-end px-6">

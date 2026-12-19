@@ -52,35 +52,8 @@ export default function App() {
   // Replying to a message of another chat makes no sense.
   useEffect(() => setReplyTo(null), [chatId, activeId]);
 
-  const accentPref = useStore(prefs, (s) => s.accent);
   const quickAskOpen = useStore(ui, (s) => s.quickAskOpen);
   const railOpen = useStore(prefs, (s) => s.railOpen);
-  useEffect(() => {
-    // "Bot color" accent: tint controls with the active bot unless it is the neutral ink bot.
-    const root = document.documentElement.style;
-    if (accentPref === "bot" && bot.accent.startsWith("#")) {
-      root.setProperty("--c-accent", bot.accent);
-      root.setProperty(
-        "--c-accent-hover",
-        `color-mix(in srgb, ${bot.accent} 85%, black)`,
-      );
-      root.setProperty(
-        "--c-accent-soft",
-        `color-mix(in srgb, ${bot.accent} 9%, transparent)`,
-      );
-      root.setProperty(
-        "--c-accent-ring",
-        `color-mix(in srgb, ${bot.accent} 35%, transparent)`,
-      );
-    } else {
-      [
-        "--c-accent",
-        "--c-accent-hover",
-        "--c-accent-soft",
-        "--c-accent-ring",
-      ].forEach((k) => root.removeProperty(k));
-    }
-  }, [accentPref, bot.accent]);
 
   const keys = useRef({ bots, activeId, chatId, busy, home: true });
 

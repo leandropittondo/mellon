@@ -96,11 +96,11 @@
   --c-border-2: #1c1c1c1f; /* 12% */
   --c-border-3: #1c1c1c14; /* 8% */
   --c-scrim: #00000080; /* 50% */
-  /* Iris: the brand accent. */
-  --c-accent: #6a4df4;
-  --c-accent-hover: #5838e6;
-  --c-accent-soft: #6a4df414;
-  --c-accent-ring: #6a4df459;
+  /* Neutral: the only colors are the Bots themselves. */
+  --c-accent: var(--c-ink);
+  --c-accent-hover: var(--c-ink-hover);
+  --c-accent-soft: #1c1c1c14; /* 8% */
+  --c-accent-ring: #1c1c1c59; /* 35% */
   --c-shadow: 28 28 28;
   --a-shadow-control: 0.12;
   --a-shadow-inline-ambient: 0.078;
@@ -164,10 +164,10 @@
   --c-border-2: #f5f5f51a; /* 10% */
   --c-border-3: #f5f5f50f; /* 6% */
   --c-scrim: #000000b2; /* 70% */
-  --c-accent: #8b74ff;
-  --c-accent-hover: #a391ff;
-  --c-accent-soft: #8b74ff1f;
-  --c-accent-ring: #8b74ff66;
+  --c-accent: var(--c-ink);
+  --c-accent-hover: var(--c-ink-hover);
+  --c-accent-soft: #f5f5f51a; /* 10% */
+  --c-accent-ring: #f5f5f566; /* 40% */
   --c-shadow: 0 0 0;
   --a-shadow-control: 0.32;
   --a-shadow-inline-ambient: 0.36;
@@ -208,7 +208,7 @@ textarea,
   caret-color: var(--color-accent, currentColor);
 }
 ::selection {
-  background: color-mix(in oklab, var(--color-accent, #6a4df4) 22%, transparent);
+  background: color-mix(in oklab, var(--color-accent, currentColor) 22%, transparent);
 }
 
 html,

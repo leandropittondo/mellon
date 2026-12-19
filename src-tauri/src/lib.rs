@@ -87,7 +87,7 @@ pub fn run() {
             voice::voice_hush,
             keychain::api_key_set,
             keychain::api_key_get,
-            keychain::api_key_hint,
+            keychain::api_key_saved,
             keychain::api_key_delete,
             claude::claude_status,
             claude::claude_run,

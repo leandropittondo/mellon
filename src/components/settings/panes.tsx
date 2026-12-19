@@ -48,7 +48,6 @@ const VERSION = "0.1.0";
 
 export function GeneralPane() {
   const { pref, setPref } = useTheme();
-  const [accent, setAccent] = usePref("accent");
   const [sound, setSound] = usePref("notificationSound");
   const [atLogin, setAtLogin] = useState(false);
   useEffect(() => {
@@ -67,17 +66,6 @@ export function GeneralPane() {
                 { value: "system", label: "Follow system" },
                 { value: "light", label: "Light" },
                 { value: "dark", label: "Dark" },
-              ]}
-            />
-          </Row>
-          <Row label="Accent">
-            <Select
-              label="Accent"
-              value={accent}
-              onChange={(v) => setAccent(v as Prefs["accent"])}
-              options={[
-                { value: "bot", label: "Bot color" },
-                { value: "blue", label: "Blue" },
               ]}
             />
           </Row>
@@ -390,7 +378,7 @@ export function ReplyPanel({ replyWith }: { replyWith: "openrouter" | "claude-co
 }
 
 // The key is saved in the system keychain. Settings only ever sees its last
-// four characters.
+// four characters, or an empty text when they are not known yet.
 function ApiKeyPanel({
   provider,
   label,
@@ -472,7 +460,7 @@ function ApiKeyPanel({
         <div className="flex items-center gap-2">
           <div className="flex h-9 flex-1 items-center gap-2 rounded-[10px] bg-accent-soft px-3 text-x14 text-accent">
             <CheckCircleIcon size={16} />
-            Saved in your Keychain, ending in {hint}
+            Saved in your Keychain{hint && `, ending in ${hint}`}
           </div>
           <Button onClick={() => setEditing(true)}>Replace</Button>
           <Button onClick={remove}>Remove</Button>

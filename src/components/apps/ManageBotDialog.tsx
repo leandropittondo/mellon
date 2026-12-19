@@ -247,7 +247,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
       onClick={() => onChange(!on)}
       className={`flex h-5 w-8 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${on ? "justify-end bg-accent" : "justify-start bg-secondary-hover"}`}
     >
-      <motion.span layout transition={{ type: "spring", stiffness: 500, damping: 32 }} className="size-4 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.2)]" />
+      <motion.span layout transition={{ type: "spring", stiffness: 500, damping: 32 }} className={`size-4 rounded-full shadow-[0_1px_2px_rgb(0_0_0/0.2)] ${on ? "bg-on-ink" : "bg-white"}`} />
     </button>
   );
 }
