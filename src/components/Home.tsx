@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useRef, useState } from "react";
 import { setMascot } from "../lib/mascot";
 import { botStore, ui } from "../lib/app";
-import { type Bot, isChief } from "../lib/bots";
+import type { Bot } from "../lib/bots";
 import { spring } from "../lib/motion";
 import { useStore } from "../lib/store";
 import { BotAvatar } from "./BotAvatar";
@@ -57,15 +57,11 @@ export function Home({
         >
           What should we work on?
         </motion.p>
-        <motion.button
-          {...enter(0.08)}
-          key={`custom-${bot.id}`}
-          onClick={() => ui.set({ manageBotId: bot.id })}
-          className="pointer-events-auto -mt-2 flex h-7 items-center gap-1.5 rounded-full px-3 text-x13 text-ink-tertiary transition-colors duration-[var(--duration-fast)] hover:bg-hover hover:text-ink"
-        >
-          <GearSixIcon size={13} />
-          {bot.description ? bot.description : isChief(bot.id) ? "Your Chief of Staff" : `Customize ${bot.name}`}
-        </motion.button>
+        {bot.description && (
+          <motion.p {...enter(0.08)} key={`role-${bot.id}`} className="m-0 -mt-2 max-w-[420px] px-6 text-center text-x14 text-ink-tertiary">
+            {bot.description}
+          </motion.p>
+        )}
       </div>
       {crew && (
     <motion.div

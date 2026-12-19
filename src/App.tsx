@@ -248,7 +248,6 @@ export default function App() {
               activeId={activeId}
               activity={activity}
               onSelect={pickBot}
-              onClose={() => prefs.set({ railOpen: false })}
             />
           )}
         </AnimatePresence>
