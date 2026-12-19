@@ -16,6 +16,7 @@ import { isImage } from "./images";
 import { skillsOf } from "./skills";
 import { narrator, type StatusText, statusText } from "./status";
 import { CLAUDE_CODE_TOOLS, runTool, type Step, TOOLS, type ToolContext } from "./tools";
+import { teamNote } from "./team";
 import { recordUsage } from "./usage";
 import type { Bot, Message } from "./bots";
 
@@ -69,6 +70,7 @@ function profileNote(bot: Bot): string {
     "Mellon note (not from the user):",
     `Your name: ${bot.name}.`,
     bot.description ? `Your role, set by the user: ${bot.description}` : "",
+    teamNote(bot),
     memory.length
       ? `Your memory:\n${memory.map((m) => `- ${m}`).join("\n")}`
       : "Your memory is empty.",
@@ -131,6 +133,7 @@ function userContent(text: string, m: Message, seen: Seen) {
 /** What a message of the person says to the model. */
 function words(m: Message, all: Message[], seen: Seen) {
   const text = userText(m, all, fileText(m, seen));
+  if (m.from) return `[Task from ${m.from}, the user's Chief of Staff]\n${text}`;
   return m.routine ? `[Routine "${m.routine}", ${new Date(m.at ?? Date.now()).toString()}]\n${text}` : text;
 }
 

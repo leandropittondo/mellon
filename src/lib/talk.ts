@@ -141,7 +141,7 @@ async function screenAccess(control: boolean): Promise<string | null> {
 const recent = () =>
   chats
     .all()
-    .flatMap((c) => c.messages.filter((m) => m.role === "user" && !m.routine).slice(-3))
+    .flatMap((c) => c.messages.filter((m) => m.role === "user" && !m.routine && !m.from).slice(-3))
     .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
     .slice(-12)
     .map((m) => m.content);

@@ -1,6 +1,7 @@
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { Api } from "./api";
 import { botStore, updateBot } from "./app";
+import { isChief } from "./bots";
 import { useBrowser } from "./browser";
 import { chartPage, readChart } from "./chart";
 import { chats, searchChats, updateMessage } from "./chats";
@@ -14,6 +15,7 @@ import { asText, clock, findMeetings, meetings, titleOf } from "./meetings";
 import { askInChat, readQuestion } from "./questions";
 import { describe, readSchedule, routines, saveRoutine, setEnabled } from "./routines";
 import { saveSkill, skillByName, skillsOf } from "./skills";
+import { delegate, setUpGroup } from "./team";
 import type { StatusText } from "./status";
 import { isOnScreen } from "./view";
 
@@ -143,7 +145,7 @@ const LIST: Tool[] = [
     run: async (i, { botId, chatId, onStep, say }) => {
       const wanted = str(i.name).toLowerCase();
       const here = (chats.get(chatId)?.messages ?? []).flatMap((m) => m.attachments ?? []);
-      const all = [...here.reverse(), ...library.all().filter((f) => f.botId === botId).reverse()];
+      const all = [...here.reverse(), ...library.all().filter((f) => f.botId === botId || isChief(botId)).reverse()];
       const file = all.find((a) => a.name.toLowerCase() === wanted) ?? all.find((a) => a.name.toLowerCase().includes(wanted));
       if (!file || !wanted) return no(`No file has that name. ${all.length ? `There are: ${[...new Set(all.map((a) => a.name))].slice(0, 40).join(", ")}` : "There are none."}`);
       onStep({ kind: "searching", text: say.readingFile(file.name) });
@@ -251,13 +253,60 @@ const LIST: Tool[] = [
     },
   },
   {
+    name: "delegate",
+    description:
+      "For the Chief of Staff only. Pass tasks to the user's other Bots, by their roles, and wait for their reports. They work at the same time, so send independent tasks in one call; when one needs the result of another, call again. Don't use it for what you can answer in a moment.",
+    properties: {
+      tasks: {
+        type: "array",
+        minItems: 1,
+        maxItems: 6,
+        description: "At most one for each Bot.",
+        items: {
+          type: "object",
+          properties: {
+            bot: string("The Bot's name, from your note."),
+            title: string("The task in a few words, in the user's language."),
+            task: string("The whole task in the user's language, with every detail and what to give back: the Bot can't see this chat."),
+            chat: string("To follow up on earlier work: the chat id from its report. Leave out for new work."),
+          },
+          required: ["bot", "title", "task"],
+        },
+      },
+    },
+    required: ["tasks"],
+    run: (i, { botId, chatId, messageId, signal, onStep, say }) =>
+      delegate(i, { botId, chatId, messageId, signal, working: (names) => onStep({ kind: "acting", text: say.delegating(quote(names)) }) }),
+  },
+  {
+    name: "set_up_group",
+    description:
+      "For the Chief of Staff only. Make a group of Bots for one kind of work, such as Marketing, or add Bots to one. Use it when the user asks for a team, a group or new Bots. A Bot with a name that exists moves to the group and gets the new role. The user approves it.",
+    properties: {
+      group: string("The group's name, short."),
+      bots: {
+        type: "array",
+        minItems: 1,
+        maxItems: 8,
+        items: {
+          type: "object",
+          properties: { name: string("Short and clear, such as SEO or Ad Copy."), role: string("What it does, in one sentence of up to 160 characters, in the user's language.") },
+          required: ["name", "role"],
+        },
+      },
+    },
+    required: ["group", "bots"],
+    run: (i, { botId, signal, onStep, say }) => setUpGroup(botId, i, { signal, waiting: () => onStep({ kind: "asking", text: say.waiting }) }),
+  },
+  {
     name: "connect_app",
     description: `Connect an app or service for the user, or connect a signed out one again, when they ask for it or a task needs it. This is also how you install an MCP server or a connector in yourself. The user approves it, then signs in in their own browser, which opens by itself; you wait here. In the list: ${APPS.map((a) => a.name).join(", ")}. Anything else needs the address of its MCP server: one the user gave, or the official one you found on the service's own site.`,
     properties: { name: string("The app's name."), url: string("The https address of its MCP server. Leave out for an app in the list.") },
     required: ["name"],
-    run: (i, { botId, signal, onStep, say }) =>
+    run: (i, { botId, chatId, messageId, signal, onStep, say }) =>
       connectForBot(botId, { name: str(i.name), url: str(i.url) }, {
         signal,
+        card: (app) => updateMessage(chatId, messageId, (m) => ({ apps: [...(m.apps ?? []).filter((a) => a.url !== app.url), app] })),
         waiting: () => onStep({ kind: "asking", text: say.waiting }),
         signingIn: (name) => onStep({ kind: "asking", text: say.connecting(quote(name)) }),
       }),

@@ -56,7 +56,7 @@ export const botStore = createStore(
     pinned: [] as string[],
     hidden: [] as string[],
     unread: [] as string[],
-    /** Folders in the list of Bots. A Bot sits in one folder at most. */
+    /** Groups in the list of Bots. A Bot sits in one group at most. */
     sections: [] as Folder[],
   },
   "mellon:bots",
@@ -66,6 +66,8 @@ export const ui = createStore({
   settingsOpen: false,
   settingsSection: "general" as SettingsSection,
   createBotOpen: false,
+  /** The group a new Bot goes into. */
+  createBotIn: null as string | null,
   connectAppsOpen: false,
   /** When set, Connect apps adds what you connect to this Bot. */
   connectForBot: null as string | null,
@@ -98,8 +100,8 @@ export type Folder = { id: string; name: string; botIds: string[]; collapsed?: b
 /** Creates a folder, optionally moving a Bot into it, and returns its id. */
 export function addFolder(botId?: string) {
   const names = new Set(botStore.get().sections.map((f) => f.name));
-  let name = "New folder";
-  for (let n = 2; names.has(name); n++) name = `New folder ${n}`;
+  let name = "New group";
+  for (let n = 2; names.has(name); n++) name = `New group ${n}`;
   const id = crypto.randomUUID();
   botStore.set((s) => ({
     sections: [

@@ -65,15 +65,21 @@ export const unqueue = (chatId: string, id: string) => updateQueue(chatId, (q) =
 
 const others = (botId: string) => Object.values(running.get().chats).filter((r) => r.botId === botId);
 
-/** Runs one message to its reply. Never fails: the outcome says how it went. */
-export async function run(chatId: string, message: QueuedMessage, routine?: { title: string; prompt: string }): Promise<Outcome> {
+/** Runs one message to its reply. Never fails: the outcome says how it went.
+ * `from` is the Bot that passed it on, when one did. */
+export async function run(
+  chatId: string,
+  message: QueuedMessage,
+  routine?: { title: string; prompt: string },
+  from?: { name: string; unattended: boolean },
+): Promise<Outcome> {
   const chat = chats.get(chatId);
   if (!chat || isRunning(chatId)) return { kind: "failed", text: "" };
   const { botId } = chat;
   const replyId = crypto.randomUUID();
-  const userMsg: Message = { ...message, role: "user", at: Date.now(), ...(routine ? { routine: routine.title } : {}) };
+  const userMsg: Message = { ...message, role: "user", at: Date.now(), ...(routine ? { routine: routine.title } : {}), ...(from ? { from: from.name } : {}) };
   const ctrl = new AbortController();
-  if (routine) unattended.add(ctrl.signal);
+  if (routine || from?.unattended) unattended.add(ctrl.signal);
   running.set((s) => ({ chats: { ...s.chats, [chatId]: { botId, stop: () => ctrl.abort() } } }));
   if (!routine) addTab(botId, chatId);
   chats.update(chatId, (c) => ({
@@ -173,7 +179,8 @@ export async function run(chatId: string, message: QueuedMessage, routine?: { ti
   if (waits) {
     botStore.set((s) => ({ unread: s.unread.includes(botId) ? s.unread : [...s.unread, botId] }));
     const bot = botStore.get().bots.find((b) => b.id === botId);
-    if (bot) notify(routine ? `${bot.name}: ${routine.title}` : bot.name, preview(written, 160) || "Your file is ready", chatId);
+    // Work passed on is reported by the Bot that asked for it.
+    if (bot && !from) notify(routine ? `${bot.name}: ${routine.title}` : bot.name, preview(written, 160) || "Your file is ready", chatId);
   }
   if (others(botId).length) setMascot(botId, "thinking");
   else setMascot(botId, kind === "finished" || kind === "failed" ? (waits ? "alerting" : kind) : "idle");

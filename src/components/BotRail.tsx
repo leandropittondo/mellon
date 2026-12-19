@@ -13,6 +13,7 @@ import {
   PushPinIcon,
   PushPinSlashIcon,
   SidebarSimpleIcon,
+  StarIcon,
   TrashIcon,
   XIcon,
 } from "@phosphor-icons/react";
@@ -27,7 +28,7 @@ import {
   updateFolder,
   type Folder,
 } from "../lib/app";
-import { preview, type Bot } from "../lib/bots";
+import { isChief, preview, type Bot } from "../lib/bots";
 import { chats, searchChats } from "../lib/chats";
 import { useCollection } from "../lib/db";
 import { useMascotState, type MascotState } from "../lib/mascot";
@@ -67,8 +68,8 @@ function when(t: number) {
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-// Every Bot, one click away: avatar with its live mood, role, last message
-// and time. Pinned Bots and your folders come first. Search and Unread narrow
+// Mellon, the Chief of Staff, on top. Then every Bot, one click away: avatar with its live mood, role, last message
+// and time. Pinned Bots and your groups come first. Search and Unread narrow
 // the list.
 export function BotRail({
   bots,
@@ -92,17 +93,19 @@ export function BotRail({
   const [over, setOver] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
-  const shown = bots.filter(
+  const matches = bots.filter(
     (b) =>
       (tab === "all" || unread.includes(b.id)) &&
       (!q ||
         b.name.toLowerCase().includes(q) ||
         (b.category ?? "").toLowerCase().includes(q)),
   );
+  const chief = matches.find((b) => isChief(b.id));
+  const shown = matches.filter((b) => !isChief(b.id));
   const all = useCollection(chats);
   const found = useMemo(() => (q.length > 1 ? searchChats(q, { limit: 30 }) : []), [q, all]);
   const inSection = new Set(sections.flatMap((s) => s.botIds));
-  // While searching or showing unread only, empty folders step aside.
+  // While searching or showing unread only, empty groups step aside.
   const filtering = !!q || tab === "unread";
   const groups = (
     [
@@ -115,7 +118,7 @@ export function BotRail({
     })),
     {
       id: "rest",
-      name: pinned.length || sections.length ? "Bots" : "",
+      name: shown.some((b) => pinned.includes(b.id)) || sections.length ? "Bots" : "",
       list: shown.filter((b) => !pinned.includes(b.id) && !inSection.has(b.id)),
     },
     ] as Group[]
@@ -123,8 +126,8 @@ export function BotRail({
 
   const [renaming, setRenaming] = useState<string | null>(null);
   const newFolder = (botId?: string) => setRenaming(addFolder(botId));
-  // Dropping a Bot on a group: a folder takes it in, Pinned pins it, Bots
-  // takes it out of its folder.
+  // Dropping a Bot on a group: a group takes it in, Pinned pins it, Bots
+  // takes it out of its group.
   const drop = (g: Group, botId: string) => {
     if (g.id === "pinned") {
       if (!pinned.includes(botId)) botStore.set((s) => ({ pinned: [...s.pinned, botId] }));
@@ -150,7 +153,7 @@ export function BotRail({
           className="flex h-14 shrink-0 items-center justify-end gap-0.5 pr-2.5 pl-[84px]"
           data-tauri-drag-region
         >
-          <RailButton label="New folder" onClick={() => newFolder()}>
+          <RailButton label="New group" onClick={() => newFolder()}>
             <FolderPlusIcon size={16} />
           </RailButton>
           <RailButton
@@ -205,6 +208,15 @@ export function BotRail({
         </div>
 
         <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {chief && (
+            <ChiefTile
+              bot={chief}
+              active={chief.id === activeId}
+              unread={unread.includes(chief.id)}
+              status={activity[chief.id]?.status}
+              onSelect={onSelect}
+            />
+          )}
           {groups.map((g) => {
             const collapsed = !!g.folder?.collapsed && !filtering;
             return (
@@ -232,6 +244,7 @@ export function BotRail({
                   <FolderHeader
                     folder={g.folder}
                     count={g.list.length}
+                    unread={g.list.some((b) => unread.includes(b.id))}
                     collapsed={collapsed}
                     renaming={renaming === g.folder.id}
                     onRenameStart={() => setRenaming(g.folder!.id)}
@@ -245,7 +258,6 @@ export function BotRail({
                     <Row
                       key={b.id}
                       bot={b}
-                      primary={b.id === bots[0]?.id}
                       active={b.id === activeId}
                       unread={unread.includes(b.id)}
                       pinned={pinned.includes(b.id)}
@@ -261,7 +273,12 @@ export function BotRail({
                     />
                   ))}
                 {!collapsed && g.folder && g.list.length === 0 && (
-                  <p className="m-0 pt-0.5 pr-2 pb-2 pl-[26px] text-x13 text-ink-quaternary">Drag bots here</p>
+                  <p className="m-0 pt-0.5 pr-2 pb-2 pl-[26px] text-x13 text-ink-quaternary">
+                    Drag bots here or{" "}
+                    <button onClick={() => ui.set({ createBotOpen: true, createBotIn: g.folder!.id })} className="text-ink-secondary underline hover:text-ink">
+                      make one
+                    </button>
+                  </p>
                 )}
               </div>
             );
@@ -286,7 +303,7 @@ export function BotRail({
               ))}
             </div>
           )}
-          {groups.length === 0 && found.length === 0 && (
+          {!chief && groups.length === 0 && found.length === 0 && (
             <p className="px-3 py-8 text-center text-x13 text-ink-tertiary">
               {q ? `Nothing matches “${query.trim()}”` : "You're all caught up"}
             </p>
@@ -297,9 +314,49 @@ export function BotRail({
   );
 }
 
+// Mellon stands apart: centered above the list, with a star, and it can't be
+// moved, pinned or deleted.
+function ChiefTile({ bot, active, unread, status, onSelect }: { bot: Bot; active: boolean; unread: boolean; status?: string; onSelect: (id: string) => void }) {
+  const doing = DOING[useMascotState(bot.id)];
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger
+        render={
+          <button
+            onClick={() => onSelect(bot.id)}
+            aria-current={active || undefined}
+            className={`mx-auto mt-1 mb-2 flex w-[148px] flex-col items-center rounded-[16px] px-2 pt-3 pb-2 outline-none transition-colors duration-[var(--duration-fast)] focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)] ${active ? "bg-active" : "hover:bg-hover data-[popup-open]:bg-hover"}`}
+          />
+        }
+      >
+        <span className="relative">
+          <BotAvatar bot={bot} size={56} follow={false} />
+          <span className="absolute -right-1 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-[#f29a0e] text-white shadow-[0_0_0_2px_var(--c-sidebar)]">
+            <StarIcon size={11} weight="fill" />
+          </span>
+          {unread && <span className="chip-pop absolute top-0 -right-0.5 size-2.5 rounded-full bg-accent shadow-[0_0_0_2px_var(--c-sidebar)]" />}
+        </span>
+        <span className="mt-2 max-w-full truncate text-x14 font-medium text-ink">{bot.name}</span>
+        <span className={`max-w-full truncate text-[12px] leading-4 ${doing ? "text-accent" : "text-ink-tertiary"}`}>
+          {doing ? (status ?? doing) : "Chief of Staff"}
+        </span>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Positioner className="z-40">
+          <ContextMenu.Popup className="popover flex w-[190px] flex-col gap-0.5 rounded-[14px] bg-elevated p-[5px] text-x14 shadow-[var(--shadow-popover)] outline-none">
+            <ContextMenu.Item className={ITEM} onClick={() => ui.set({ manageBotId: bot.id })}>
+              <GearSixIcon size={15} className="text-ink-secondary" />
+              Customize
+            </ContextMenu.Item>
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  );
+}
+
 function Row({
   bot,
-  primary,
   active,
   unread,
   pinned,
@@ -311,7 +368,6 @@ function Row({
   onDragEnd,
 }: {
   bot: Bot;
-  primary: boolean;
   active: boolean;
   unread: boolean;
   pinned: boolean;
@@ -446,7 +502,7 @@ function Row({
             <ContextMenu.SubmenuRoot>
               <ContextMenu.SubmenuTrigger className={ITEM}>
                 <FolderIcon size={15} className="text-ink-secondary" />
-                Move to folder
+                Move to group
                 <CaretRightIcon size={11} weight="bold" className="ml-auto text-ink-tertiary" />
               </ContextMenu.SubmenuTrigger>
               <ContextMenu.Portal>
@@ -467,7 +523,7 @@ function Row({
                     {folders.length > 0 && <div className="mx-2 my-1 h-px bg-active" />}
                     <ContextMenu.Item className={ITEM} onClick={onNewFolder}>
                       <FolderPlusIcon size={15} className="text-ink-secondary" />
-                      New folder
+                      New group
                     </ContextMenu.Item>
                     {home && (
                       <ContextMenu.Item className={ITEM} onClick={() => moveToFolder(bot.id, null)}>
@@ -479,18 +535,14 @@ function Row({
                 </ContextMenu.Positioner>
               </ContextMenu.Portal>
             </ContextMenu.SubmenuRoot>
-            {!primary && (
-              <>
-                <div className="mx-2 my-1 h-px bg-active" />
-                <ContextMenu.Item
-                  className={`${ITEM} text-danger`}
-                  onClick={() => ui.set({ deleteBotId: bot.id })}
-                >
-                  <TrashIcon size={15} />
-                  Delete
-                </ContextMenu.Item>
-              </>
-            )}
+            <div className="mx-2 my-1 h-px bg-active" />
+            <ContextMenu.Item
+              className={`${ITEM} text-danger`}
+              onClick={() => ui.set({ deleteBotId: bot.id })}
+            >
+              <TrashIcon size={15} />
+              Delete
+            </ContextMenu.Item>
           </ContextMenu.Popup>
         </ContextMenu.Positioner>
       </ContextMenu.Portal>
@@ -540,11 +592,12 @@ export function RailButton({
   );
 }
 
-// A folder's title: click to fold it, double-click or right-click to rename,
+// A group's title: click to fold it, double-click or right-click to rename,
 // and Delete puts its Bots back in the main list.
 function FolderHeader({
   folder,
   count,
+  unread,
   collapsed,
   renaming,
   onRenameStart,
@@ -552,6 +605,7 @@ function FolderHeader({
 }: {
   folder: Folder;
   count: number;
+  unread: boolean;
   collapsed: boolean;
   renaming: boolean;
   onRenameStart: () => void;
@@ -564,7 +618,7 @@ function FolderHeader({
         <input
           autoFocus
           defaultValue={folder.name}
-          aria-label="Folder name"
+          aria-label="Group name"
           onFocus={(e) => e.target.select()}
           onBlur={(e) => {
             const v = e.target.value.trim();
@@ -602,17 +656,22 @@ function FolderHeader({
         />
         <span className="min-w-0 truncate">{folder.name}</span>
         {count > 0 && <span className="text-ink-quaternary">{count}</span>}
+        {collapsed && unread && <span className="ml-auto size-2 shrink-0 rounded-full bg-accent" />}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Positioner className="z-40">
           <ContextMenu.Popup className="popover flex w-[190px] flex-col gap-0.5 rounded-[14px] bg-elevated p-[5px] text-x14 shadow-[var(--shadow-popover)] outline-none">
+            <ContextMenu.Item className={ITEM} onClick={() => ui.set({ createBotOpen: true, createBotIn: folder.id })}>
+              <PlusIcon size={15} className="text-ink-secondary" />
+              New bot here
+            </ContextMenu.Item>
             <ContextMenu.Item className={ITEM} onClick={onRenameStart}>
               <PencilSimpleIcon size={15} className="text-ink-secondary" />
               Rename
             </ContextMenu.Item>
             <ContextMenu.Item className={`${ITEM} text-danger`} onClick={() => deleteFolder(folder.id)}>
               <TrashIcon size={15} />
-              Delete folder
+              Ungroup
             </ContextMenu.Item>
           </ContextMenu.Popup>
         </ContextMenu.Positioner>

@@ -15,9 +15,13 @@ export type Bot = {
   memory?: string[];
 };
 
+/** Mellon, the Chief of Staff: always there, above the others, in no group. */
+export const CHIEF_ID = "own";
+export const isChief = (botId: string) => botId === CHIEF_ID;
+
 export const bots: Bot[] = [
   {
-    id: "own",
+    id: CHIEF_ID,
     name: "Mellon",
     accent: "var(--c-ink)",
     accentText: "var(--c-on-ink)",
@@ -104,6 +108,18 @@ export type Chat = {
 
 export type QueuedMessage = { id: string; content: string; attachments?: Attachment[]; replyTo?: string };
 
+/** An app the Bot connected in a reply, shown as a card in the chat. */
+export type AppCard = {
+  name: string;
+  /** Its MCP server. */
+  url: string;
+  /** When it is in the catalogue. */
+  appId?: string;
+};
+
+/** Work Mellon passed to another Bot, and the chat where it is done. */
+export type DelegatedTask = { botId: string; chatId: string; title: string };
+
 /** Something the Bot asks with buttons or a form. */
 export type Question = {
   title: string;
@@ -149,8 +165,14 @@ export type Message = {
   note?: string;
   /** What the Bot asked while it worked on this reply. */
   questions?: Question[];
+  /** The apps the Bot connected, or tried to, in this reply. */
+  apps?: AppCard[];
+  /** The work Mellon passed to other Bots in this reply. */
+  tasks?: DelegatedTask[];
   /** On a user message: the routine that sent it, not the person. */
   routine?: string;
+  /** On a user message: the Bot that passed this task on, not the person. */
+  from?: string;
   /** A reply that did not come through; left out of what the model sees. */
   failed?: boolean;
 };
