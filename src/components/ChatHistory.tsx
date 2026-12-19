@@ -3,12 +3,15 @@ import {
   ArchiveIcon,
   ArrowCounterClockwiseIcon,
   CheckIcon,
-  ClockCounterClockwiseIcon,
+  DotsThreeIcon,
+  GearSixIcon,
+  InfoIcon,
   PencilSimpleIcon,
   PlusIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import type { Chat } from "../lib/bots";
+import { ui } from "../lib/app";
+import type { Bot, Chat } from "../lib/bots";
 import { isSideChat, lastAt } from "../lib/chats";
 
 export type ChatActions = {
@@ -79,9 +82,9 @@ export function ChatTitle({ t, renaming, onRenamed }: { t: ChatActions; renaming
   );
 }
 
-/** A Bot's earlier chats, and a new one. They share its memory and apps. */
-export function ChatHistory({ botName, t, onRename }: { botName: string; t: ChatActions; onRename: () => void }) {
-  if (!t.chats.length) return null;
+/** Everything about the Bot on screen: its settings, its routines and files, and
+ * its chats, which share its memory and apps. */
+export function BotMenu({ bot, t, onRename, onDetails }: { bot: Bot; t: ChatActions; onRename: () => void; onDetails: () => void }) {
   const recent = [...t.chats].sort((a, b) => lastAt(b) - lastAt(a));
   const live = recent.filter((c) => !c.archived);
   const groups: [string, Chat[]][] = [
@@ -92,11 +95,11 @@ export function ChatHistory({ botName, t, onRename }: { botName: string; t: Chat
   return (
     <Menu.Root>
       <Menu.Trigger
-        aria-label={`Chats with ${botName}`}
-        title={`Chats with ${botName}`}
+        aria-label={`${bot.name}: chats and settings`}
+        title={`${bot.name}: chats and settings`}
         className="flex size-9 items-center justify-center rounded-full text-ink-tertiary transition-colors duration-[var(--duration-fast)] outline-none hover:bg-hover hover:text-ink data-[popup-open]:bg-hover data-[popup-open]:text-ink"
       >
-        <ClockCounterClockwiseIcon size={17} />
+        <DotsThreeIcon size={20} weight="bold" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} className="z-40">
@@ -119,6 +122,16 @@ export function ChatHistory({ botName, t, onRename }: { botName: string; t: Chat
                 </Menu.Item>
               </>
             )}
+            <div className="mx-2 my-1 h-px shrink-0 bg-active" />
+            <Menu.Item className={ITEM} onClick={() => ui.set({ manageBotId: bot.id })}>
+              <GearSixIcon size={15} className="text-ink-secondary" />
+              Customize {bot.name}
+              <span className="ml-auto text-x13 text-ink-tertiary">⌘I</span>
+            </Menu.Item>
+            <Menu.Item className={ITEM} onClick={onDetails}>
+              <InfoIcon size={15} className="text-ink-secondary" />
+              Routines and files
+            </Menu.Item>
             {groups
               .filter(([, list]) => list.length)
               .map(([name, list]) => (

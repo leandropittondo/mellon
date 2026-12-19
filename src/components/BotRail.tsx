@@ -12,11 +12,13 @@ import {
   PlusIcon,
   PushPinIcon,
   PushPinSlashIcon,
-  SidebarSimpleIcon,
+  RobotIcon,
+  SquaresFourIcon,
   StarIcon,
   TrashIcon,
   XIcon,
 } from "@phosphor-icons/react";
+import { Menu } from "@base-ui/react/menu";
 import { motion } from "motion/react";
 import { useMemo, useState } from "react";
 import {
@@ -35,6 +37,7 @@ import { useMascotState, type MascotState } from "../lib/mascot";
 import { spring } from "../lib/motion";
 import { useStore } from "../lib/store";
 import { goTo } from "../lib/view";
+import { AccountMenu } from "./AccountMenu";
 import { BotAvatar } from "./BotAvatar";
 
 export const RAIL_WIDTH = 272;
@@ -68,26 +71,24 @@ function when(t: number) {
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-// Mellon, the Chief of Staff, on top. Then every Bot, one click away: avatar with its live mood, role, last message
-// and time. Pinned Bots and your groups come first. Search and Unread narrow
-// the list.
+// Mellon, the Chief of Staff, on top. Then every Bot, one click away: avatar with
+// its live mood and last message, and a dot when it has news. Pinned Bots and
+// your groups come first. Search opens from the top, settings from the bottom.
 export function BotRail({
   bots,
   activeId,
   activity,
   onSelect,
-  onClose,
 }: {
   bots: Bot[];
   activeId: string;
   activity: Record<string, Activity>;
   onSelect: (id: string) => void;
-  onClose: () => void;
 }) {
   const unread = useStore(botStore, (s) => s.unread);
   const pinned = useStore(botStore, (s) => s.pinned);
   const sections = useStore(botStore, (s) => s.sections);
-  const [tab, setTab] = useState<"all" | "unread">("all");
+  const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -95,18 +96,17 @@ export function BotRail({
   const q = query.trim().toLowerCase();
   const matches = bots.filter(
     (b) =>
-      (tab === "all" || unread.includes(b.id)) &&
-      (!q ||
-        b.name.toLowerCase().includes(q) ||
-        (b.category ?? "").toLowerCase().includes(q)),
+      !q ||
+      b.name.toLowerCase().includes(q) ||
+      (b.category ?? "").toLowerCase().includes(q),
   );
   const chief = matches.find((b) => isChief(b.id));
   const shown = matches.filter((b) => !isChief(b.id));
   const all = useCollection(chats);
   const found = useMemo(() => (q.length > 1 ? searchChats(q, { limit: 30 }) : []), [q, all]);
   const inSection = new Set(sections.flatMap((s) => s.botIds));
-  // While searching or showing unread only, empty groups step aside.
-  const filtering = !!q || tab === "unread";
+  // While searching, empty groups step aside.
+  const filtering = !!q;
   const groups = (
     [
     { id: "pinned", name: "Pinned", list: shown.filter((b) => pinned.includes(b.id)) },
@@ -124,6 +124,10 @@ export function BotRail({
     ] as Group[]
   ).filter((g) => g.list.length > 0 || (g.folder && !filtering) || (g.id === "rest" && dragging));
 
+  const closeSearch = () => {
+    setQuery("");
+    setSearching(false);
+  };
   const [renaming, setRenaming] = useState<string | null>(null);
   const newFolder = (botId?: string) => setRenaming(addFolder(botId));
   // Dropping a Bot on a group: a group takes it in, Pinned pins it, Bots
@@ -153,59 +157,55 @@ export function BotRail({
           className="flex h-14 shrink-0 items-center justify-end gap-0.5 pr-2.5 pl-[84px]"
           data-tauri-drag-region
         >
-          <RailButton label="New group" onClick={() => newFolder()}>
-            <FolderPlusIcon size={16} />
+          <RailButton label="Search bots and chats" onClick={() => (searching ? closeSearch() : setSearching(true))}>
+            <MagnifyingGlassIcon size={17} />
           </RailButton>
-          <RailButton
-            label="New bot"
-            onClick={() => ui.set({ createBotOpen: true })}
-          >
-            <PlusIcon size={16} />
-          </RailButton>
-          <RailButton label="Hide bots (⌃⌘S)" onClick={onClose}>
-            <SidebarSimpleIcon size={17} />
-          </RailButton>
+          <Menu.Root>
+            <Menu.Trigger aria-label="New" title="New" className={ROUND}>
+              <PlusIcon size={17} />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner side="bottom" align="end" sideOffset={4} className="z-40">
+                <Menu.Popup className="popover flex w-[170px] flex-col gap-0.5 rounded-[14px] bg-elevated p-[5px] text-x14 shadow-[var(--shadow-popover)] outline-none">
+                  <Menu.Item className={ITEM} onClick={() => ui.set({ createBotOpen: true })}>
+                    <RobotIcon size={15} className="text-ink-secondary" />
+                    New bot
+                  </Menu.Item>
+                  {/* After the menu gives the focus back, or the name field loses it. */}
+                  <Menu.Item className={ITEM} onClick={() => setTimeout(() => newFolder(), 50)}>
+                    <FolderPlusIcon size={15} className="text-ink-secondary" />
+                    New group
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
         </div>
 
-        <div className="px-3">
-          <label className="flex h-8 items-center gap-2 rounded-[10px] bg-hover px-2.5 text-ink-tertiary transition-shadow duration-[var(--duration-fast)] focus-within:text-ink-secondary focus-within:shadow-[0_0_0_1.5px_var(--c-accent-ring)]">
+        {searching && (
+          <label className="mx-3 mb-1 flex h-9 shrink-0 items-center gap-2 rounded-full bg-hover px-3 text-ink-tertiary">
             <MagnifyingGlassIcon size={14} />
             <input
+              autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) =>
-                e.key === "Escape" &&
-                query &&
-                (e.stopPropagation(), setQuery(""))
-              }
-              placeholder="Search bots and chats"
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                e.stopPropagation();
+                closeSearch();
+              }}
+              onBlur={() => !query.trim() && setSearching(false)}
+              placeholder="Search"
               aria-label="Search bots and chats"
               className="min-w-0 flex-1 bg-transparent text-x14 text-ink outline-none placeholder:text-ink-quaternary"
             />
             {query && (
-              <button
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
-                className="flex size-4 items-center justify-center rounded-full hover:text-ink"
-              >
+              <button aria-label="Clear search" onClick={closeSearch} className="flex size-4 items-center justify-center rounded-full hover:text-ink">
                 <XIcon size={11} weight="bold" />
               </button>
             )}
           </label>
-          <div className="mt-2 flex gap-1" role="tablist" aria-label="Show">
-            <Tab on={tab === "all"} onClick={() => setTab("all")}>
-              All
-            </Tab>
-            <Tab on={tab === "unread"} onClick={() => setTab("unread")}>
-              Unread
-              {unread.length > 0 && (
-                <span className="ml-1.5 min-w-4 rounded-full bg-active px-1 text-center text-[11px] leading-4 text-ink-secondary">
-                  {unread.length}
-                </span>
-              )}
-            </Tab>
-          </div>
-        </div>
+        )}
 
         <div className="mt-1 min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {chief && (
@@ -305,9 +305,15 @@ export function BotRail({
           )}
           {!chief && groups.length === 0 && found.length === 0 && (
             <p className="px-3 py-8 text-center text-x13 text-ink-tertiary">
-              {q ? `Nothing matches “${query.trim()}”` : "You're all caught up"}
+              Nothing matches “{query.trim()}”
             </p>
           )}
+        </div>
+        <div className="flex h-14 shrink-0 items-center justify-between px-2.5">
+          <AccountMenu />
+          <RailButton label="Connect apps" onClick={() => ui.set({ connectAppsOpen: true, connectForBot: null, connectTo: null })}>
+            <SquaresFourIcon size={18} />
+          </RailButton>
         </div>
       </div>
     </motion.aside>
@@ -325,7 +331,8 @@ function ChiefTile({ bot, active, unread, status, onSelect }: { bot: Bot; active
           <button
             onClick={() => onSelect(bot.id)}
             aria-current={active || undefined}
-            className={`mx-auto mt-1 mb-2 flex w-[148px] flex-col items-center rounded-[16px] px-2 pt-3 pb-2 outline-none transition-colors duration-[var(--duration-fast)] focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)] ${active ? "bg-active" : "hover:bg-hover data-[popup-open]:bg-hover"}`}
+            title="Your Chief of Staff"
+            className={`mx-auto mt-1 mb-2 flex w-[148px] flex-col items-center rounded-[16px] px-2 pt-3.5 outline-none transition-colors duration-[var(--duration-fast)] focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)] ${active ? "bg-active" : "hover:bg-hover data-[popup-open]:bg-hover"}`}
           />
         }
       >
@@ -337,8 +344,8 @@ function ChiefTile({ bot, active, unread, status, onSelect }: { bot: Bot; active
           {unread && <span className="chip-pop absolute top-0 -right-0.5 size-2.5 rounded-full bg-accent shadow-[0_0_0_2px_var(--c-sidebar)]" />}
         </span>
         <span className="mt-2 max-w-full truncate text-x14 font-medium text-ink">{bot.name}</span>
-        <span className={`max-w-full truncate text-[12px] leading-4 ${doing ? "text-accent" : "text-ink-tertiary"}`}>
-          {doing ? (status ?? doing) : "Chief of Staff"}
+        <span className="min-h-4 max-w-full truncate text-[12px] leading-4 text-accent">
+          {doing && (status ?? doing)}
         </span>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
@@ -424,42 +431,17 @@ function Row({
           <span className="absolute inset-0 rounded-[12px] transition-colors duration-[var(--duration-fast)] group-hover:bg-hover" />
         )}
         <span className="relative shrink-0">
-          <BotAvatar bot={bot} size={36} follow={false} />
-          {unread && (
-            <span className="chip-pop absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-accent shadow-[0_0_0_2px_var(--c-sidebar)]" />
-          )}
+          <BotAvatar bot={bot} size={38} follow={false} />
         </span>
         <span className="relative flex min-w-0 flex-1 flex-col gap-px">
-          <span className="flex items-center gap-1.5">
-            <span
-              className={`truncate text-x14 ${unread ? "font-semibold text-ink" : "text-ink"}`}
-            >
-              {bot.name}
-            </span>
-            {bot.category && (
-              <span className="shrink-0 truncate rounded-[6px] bg-hover px-1.5 text-[11px] leading-[18px] text-ink-tertiary">
-                {bot.category}
-              </span>
-            )}
-            {pinned && (
-              <PushPinIcon
-                size={11}
-                weight="fill"
-                className="shrink-0 text-ink-quaternary"
-              />
-            )}
-            {activity?.at && !doing && (
-              <span className="ml-auto shrink-0 pl-1 text-[12px] text-ink-tertiary">
-                {when(activity.at)}
-              </span>
-            )}
-          </span>
+          <span className={`truncate text-x14 text-ink ${unread ? "font-semibold" : ""}`}>{bot.name}</span>
           <span
             className={`truncate text-x13 ${doing ? "text-accent" : unread ? "text-ink-secondary" : "text-ink-tertiary"}`}
           >
             {line}
           </span>
         </span>
+        {unread && <span className="chip-pop relative mr-1 size-2 shrink-0 rounded-full bg-accent" />}
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Positioner className="z-40">
@@ -550,28 +532,10 @@ function Row({
   );
 }
 
-function Tab({
-  on,
-  onClick,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      role="tab"
-      aria-selected={on}
-      onClick={onClick}
-      className={`flex h-7 items-center rounded-full px-3 text-x13 transition-colors duration-[var(--duration-fast)] outline-none ${on ? "bg-active text-ink" : "text-ink-tertiary hover:bg-hover hover:text-ink-secondary"}`}
-    >
-      {children}
-    </button>
-  );
-}
+const ROUND =
+  "flex size-8 items-center justify-center rounded-full text-ink-tertiary outline-none transition-colors duration-[var(--duration-fast)] hover:bg-hover hover:text-ink data-[popup-open]:bg-hover data-[popup-open]:text-ink";
 
-export function RailButton({
+function RailButton({
   label,
   onClick,
   children,
@@ -584,8 +548,10 @@ export function RailButton({
     <button
       aria-label={label}
       title={label}
+      // The search field stays focused, so a second click closes it.
+      onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="flex size-8 items-center justify-center rounded-full text-ink-tertiary transition-colors duration-[var(--duration-fast)] hover:bg-hover hover:text-ink"
+      className={ROUND}
     >
       {children}
     </button>

@@ -1,29 +1,24 @@
 import { Menu } from "@base-ui/react/menu";
 import {
   CaretDownIcon,
-  GearSixIcon,
-  InfoIcon,
   PlusIcon,
   SidebarSimpleIcon,
-  SquaresFourIcon,
-  TrashIcon,
 } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { botStore, prefs, ui } from "../lib/app";
 import { preview, type Bot } from "../lib/bots";
-import { ChatHistory, ChatTitle, type ChatActions } from "./ChatHistory";
+import { BotMenu, ChatTitle, type ChatActions } from "./ChatHistory";
 import { spring } from "../lib/motion";
 import { useStore } from "../lib/store";
-import { AccountMenu } from "./AccountMenu";
 import { BotAvatar } from "./BotAvatar";
 
 const ROW =
   "flex h-9 cursor-default items-center gap-2.5 rounded-[11px] px-2 outline-none select-none data-[highlighted]:bg-hover";
 
-// Top left, clear of the traffic lights: the bot switcher. Top right: the
-// Bot's earlier chats, its settings, its routines and files, and the menu. On the home screen the crew under the composer does
-// the switching, so the switcher steps aside.
+// Top left, clear of the traffic lights: the Bot, whose name opens its settings,
+// or the bot switcher while the list is hidden. Top right: one menu for the rest.
+// On the home screen the crew under the composer does the switching.
 export function Header({
   bot,
   bots,
@@ -46,7 +41,6 @@ export function Header({
 }) {
   const unread = useStore(botStore, (s) => s.unread);
   const others = unread.filter((id) => id !== bot.id).length;
-  const primary = bots[0];
   const [renaming, setRenaming] = useState<string | null>(null);
   return (
     <header
@@ -109,31 +103,10 @@ export function Header({
                       </Menu.Item>
                     ))}
                     <div className="mx-2 my-1 h-px bg-active" />
-                    <Menu.Item className={ROW} onClick={() => ui.set({ manageBotId: bot.id })}>
-                      <GearSixIcon size={16} className="text-ink-secondary" />
-                      Customize {bot.name}
-                    </Menu.Item>
-                    <Menu.Item className={ROW} onClick={onToggleDetails}>
-                      <InfoIcon size={16} className="text-ink-secondary" />
-                      Routines and files
-                    </Menu.Item>
                     <Menu.Item className={ROW} onClick={() => ui.set({ createBotOpen: true })}>
                       <PlusIcon size={16} className="text-ink-secondary" />
                       New bot
                     </Menu.Item>
-                    <Menu.Item
-                      className={ROW}
-                      onClick={() => ui.set({ connectAppsOpen: true, connectForBot: null, connectTo: null })}
-                    >
-                      <SquaresFourIcon size={16} className="text-ink-secondary" />
-                      Connect apps
-                    </Menu.Item>
-                    {bot.id !== primary.id && (
-                      <Menu.Item className={`${ROW} text-danger`} onClick={() => ui.set({ deleteBotId: bot.id })}>
-                        <TrashIcon size={16} />
-                        Delete {bot.name}
-                      </Menu.Item>
-                    )}
                   </Menu.Popup>
                 </Menu.Positioner>
               </Menu.Portal>
@@ -142,25 +115,20 @@ export function Header({
         )}
       </AnimatePresence>
       {rail && (!home || history.chats.length > 0) && (
-        <span className="mr-1 flex shrink-0 items-center gap-2 pl-1 text-x15 font-medium text-ink">
+        <button
+          title={`Customize ${bot.name} (⌘I)`}
+          onClick={() => ui.set({ manageBotId: bot.id })}
+          className="pointer-events-auto flex h-9 shrink-0 items-center gap-2 rounded-full pr-3 pl-1.5 text-x15 font-medium text-ink outline-none transition-colors duration-[var(--duration-fast)] hover:bg-hover focus-visible:shadow-[inset_0_0_0_1.5px_var(--c-accent-ring)]"
+        >
           <BotAvatar bot={bot} size={22} follow={false} />
           {bot.name}
-        </span>
+        </button>
       )}
       <div className="ml-1.5 flex min-w-0 flex-1 items-center">
         <ChatTitle t={history} renaming={!!renaming && renaming === history.chatId} onRenamed={() => setRenaming(null)} />
       </div>
-      <div className="pointer-events-auto ml-2 flex shrink-0 items-center gap-2">
-        <ChatHistory botName={bot.name} t={history} onRename={() => setRenaming(history.chatId ?? null)} />
-        {(!home || history.chats.length > 0) && (
-          <ToolButton label={`Customize ${bot.name} (⌘I)`} onClick={() => ui.set({ manageBotId: bot.id })}>
-            <GearSixIcon size={17} />
-          </ToolButton>
-        )}
-        <ToolButton label={`${bot.name}: routines and files`} onClick={onToggleDetails}>
-          <SidebarSimpleIcon size={17} className="-scale-x-100" />
-        </ToolButton>
-        <AccountMenu />
+      <div className="pointer-events-auto ml-2 shrink-0">
+        <BotMenu bot={bot} t={history} onRename={() => setRenaming(history.chatId ?? null)} onDetails={onToggleDetails} />
       </div>
     </header>
   );
