@@ -3,7 +3,7 @@ import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
-/** Switch: 40x24 track, accent blue when on, 20px thumb. */
+/** Switch: 40x24 track, ink when on, 20px thumb. */
 export function Switch({
   checked,
   onChange,
@@ -20,7 +20,7 @@ export function Switch({
       aria-label={label}
       className="relative inline-flex h-6 w-10 shrink-0 rounded-full bg-secondary-hover p-0.5 transition-colors duration-200 ease-[var(--ease-sharp)] outline-none data-[checked]:bg-accent focus-visible:shadow-[0_0_0_2px_var(--c-accent-ring)]"
     >
-      <BaseSwitch.Thumb className="size-5 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.18),0_0_0_0.5px_rgb(0_0_0/0.04)] transition-transform duration-200 ease-[var(--ease-sharp)] data-[checked]:translate-x-4" />
+      <BaseSwitch.Thumb className="size-5 rounded-full bg-white data-[checked]:bg-on-ink shadow-[0_1px_2px_rgb(0_0_0/0.18),0_0_0_0.5px_rgb(0_0_0/0.04)] transition-transform duration-200 ease-[var(--ease-sharp)] data-[checked]:translate-x-4" />
     </BaseSwitch.Root>
   );
 }

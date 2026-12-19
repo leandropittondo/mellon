@@ -7,15 +7,18 @@ use keyring::{Entry, Error};
 
 const SERVICE: &str = "run.mellon.desktop";
 
-fn entry(provider: &str) -> Result<Entry, String> {
-    let account = match provider {
-        "openrouter" => "openrouter-api-key",
-        "anthropic" => "anthropic-api-key",
+fn account(provider: &str) -> Result<&str, String> {
+    match provider {
+        "openrouter" => Ok("openrouter-api-key"),
+        "anthropic" => Ok("anthropic-api-key"),
         // What an app connected to Mellon gave to sign in with.
-        app if app.starts_with("app-") => app,
-        _ => return Err("Unknown provider".into()),
-    };
-    Entry::new(SERVICE, account).map_err(|e| e.to_string())
+        app if app.starts_with("app-") => Ok(app),
+        _ => Err("Unknown provider".into()),
+    }
+}
+
+fn entry(provider: &str) -> Result<Entry, String> {
+    Entry::new(SERVICE, account(provider)?).map_err(|e| e.to_string())
 }
 
 // macOS can ask the person on every read, so each key is read once and kept in
@@ -42,6 +45,30 @@ fn read(provider: &str) -> Result<Option<String>, String> {
     }
 }
 
+/// Whether a key is saved, without reading it: macOS asks the person for the
+/// key itself, not for the item's name.
+#[cfg(target_os = "macos")]
+fn saved(provider: &str) -> Result<bool, String> {
+    use security_framework::item::{ItemClass, ItemSearchOptions};
+    const NOT_FOUND: i32 = -25300; // errSecItemNotFound
+    let found = ItemSearchOptions::new()
+        .class(ItemClass::generic_password())
+        .service(SERVICE)
+        .account(account(provider)?)
+        .load_attributes(true)
+        .search();
+    match found {
+        Ok(items) => Ok(!items.is_empty()),
+        Err(e) if e.code() == NOT_FOUND => Ok(false),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn saved(provider: &str) -> Result<bool, String> {
+    Ok(read(provider)?.is_some())
+}
+
 /// The last four characters, so Settings can show which key is saved.
 fn hint(key: &str) -> String {
     let tail: String = key.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect();
@@ -65,8 +92,8 @@ pub fn api_key_get(provider: String) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-pub fn api_key_hint(provider: String) -> Result<Option<String>, String> {
-    Ok(read(&provider)?.map(|k| hint(&k)))
+pub fn api_key_saved(provider: String) -> Result<bool, String> {
+    saved(&provider)
 }
 
 #[tauri::command]

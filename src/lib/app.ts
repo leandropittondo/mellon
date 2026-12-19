@@ -8,7 +8,6 @@ export type Rule = { id: string; text: string };
 
 export const prefs = createStore(
   {
-    accent: "bot" as "bot" | "blue",
     cmdEnter: false,
     summon: true,
     /** In the menu bar even with the window closed, so routines still run. */

@@ -152,7 +152,7 @@ export function Picker() {
         >
           {!drag && target?.label && (
             <span
-              className="absolute left-0 max-w-[360px] truncate rounded-[6px] bg-accent px-2 py-0.5 text-[12px] leading-[18px] font-medium text-white"
+              className="absolute left-0 max-w-[360px] truncate rounded-[6px] bg-accent px-2 py-0.5 text-[12px] leading-[18px] font-medium text-on-ink"
               style={
                 box.y > 26
                   ? { bottom: "calc(100% + 4px)" }
