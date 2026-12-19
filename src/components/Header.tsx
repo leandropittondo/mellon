@@ -9,9 +9,10 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
 import { botStore, prefs, ui } from "../lib/app";
 import { preview, type Bot } from "../lib/bots";
-import { ThreadTabs, type ThreadActions } from "./ThreadTabs";
+import { ChatHistory, ChatTitle, type ChatActions } from "./ChatHistory";
 import { spring } from "../lib/motion";
 import { useStore } from "../lib/store";
 import { AccountMenu } from "./AccountMenu";
@@ -20,9 +21,8 @@ import { BotAvatar } from "./BotAvatar";
 const ROW =
   "flex h-9 cursor-default items-center gap-2.5 rounded-[11px] px-2 outline-none select-none data-[highlighted]:bg-hover";
 
-// Top left, clear of the traffic lights: the bot switcher, then buttons for
-// the Bot's settings, a new chat and earlier chats. Its routines and files and
-// the menu sit top right. On the home screen the crew under the composer does
+// Top left, clear of the traffic lights: the bot switcher. Top right: the
+// Bot's earlier chats, its settings, its routines and files, and the menu. On the home screen the crew under the composer does
 // the switching, so the switcher steps aside.
 export function Header({
   bot,
@@ -30,7 +30,7 @@ export function Header({
   home,
   rail,
   previews,
-  threads,
+  history,
   onSelect,
   onToggleDetails,
 }: {
@@ -40,13 +40,14 @@ export function Header({
   /** The list of Bots is open, so it does the switching. */
   rail: boolean;
   previews: Record<string, string | undefined>;
-  threads: ThreadActions;
+  history: ChatActions;
   onSelect: (id: string) => void;
   onToggleDetails: () => void;
 }) {
   const unread = useStore(botStore, (s) => s.unread);
   const others = unread.filter((id) => id !== bot.id).length;
   const primary = bots[0];
+  const [renaming, setRenaming] = useState<string | null>(null);
   return (
     <header
       className={`absolute inset-x-0 top-0 z-10 flex h-14 items-center pr-3 ${home ? "" : "bg-gradient-to-b from-pane from-75% to-transparent"} ${rail ? "pl-3" : "pl-[84px]"}`}
@@ -60,7 +61,7 @@ export function Header({
         </ToolButton>
       )}
       <AnimatePresence initial={false}>
-        {!rail && (!home || threads.threads.length > 0) && (
+        {!rail && (!home || history.chats.length > 0) && (
           <motion.div
             key="switcher"
             initial={{ opacity: 0, x: -6 }}
@@ -140,17 +141,18 @@ export function Header({
           </motion.div>
         )}
       </AnimatePresence>
-      {rail && (!home || threads.threads.length > 0) && (
+      {rail && (!home || history.chats.length > 0) && (
         <span className="mr-1 flex shrink-0 items-center gap-2 pl-1 text-x15 font-medium text-ink">
           <BotAvatar bot={bot} size={22} follow={false} />
           {bot.name}
         </span>
       )}
       <div className="ml-1.5 flex min-w-0 flex-1 items-center">
-        <ThreadTabs botName={bot.name} t={threads} />
+        <ChatTitle t={history} renaming={!!renaming && renaming === history.chatId} onRenamed={() => setRenaming(null)} />
       </div>
       <div className="pointer-events-auto ml-2 flex shrink-0 items-center gap-2">
-        {(!home || threads.threads.length > 0) && (
+        <ChatHistory botName={bot.name} t={history} onRename={() => setRenaming(history.chatId ?? null)} />
+        {(!home || history.chats.length > 0) && (
           <ToolButton label={`Customize ${bot.name} (⌘I)`} onClick={() => ui.set({ manageBotId: bot.id })}>
             <GearSixIcon size={17} />
           </ToolButton>

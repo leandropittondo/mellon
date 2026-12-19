@@ -28,7 +28,7 @@ import { skills } from "./lib/skills";
 import { initTalk } from "./lib/talk";
 import { isMainWindow, isTauri } from "./lib/tauri";
 import { usage } from "./lib/usage";
-import { goTo, openChat, view } from "./lib/view";
+import { goTo, openChat, pickBot, view } from "./lib/view";
 
 initTheme();
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
@@ -54,6 +54,7 @@ async function start() {
     show(<LoadFailed error={e} />);
     return;
   }
+  pickBot(view.get().botId);
   show(<App />);
   initDesktop({
     tick: runDue,

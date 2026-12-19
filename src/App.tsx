@@ -13,11 +13,11 @@ import { TeachTask } from "./components/tools/TeachTask";
 import { ConnectAppsDialog } from "./components/apps/ConnectAppsDialog";
 import { ManageBotDialog } from "./components/apps/ManageBotDialog";
 import { botStore, openSettings, prefs, ui } from "./lib/app";
-import { chats, lastAt, rewrite, running, updateMessage } from "./lib/chats";
+import { chats, lastAt, mainChat, rewrite, running, updateMessage } from "./lib/chats";
 import { useCollection } from "./lib/db";
 import { busyElsewhere, next, send, stop, unqueue } from "./lib/runs";
 import { useStore } from "./lib/store";
-import { closeTab, openChat, pickBot, selectBot, toggleRail, view, walk } from "./lib/view";
+import { openChat, pickBot, toggleRail, view, walk } from "./lib/view";
 import { SettingsDialog } from "./components/settings/SettingsDialog";
 import { CreateBotDialog } from "./components/CreateBotDialog";
 import { DeleteBotDialog } from "./components/DeleteBotDialog";
@@ -35,7 +35,7 @@ export default function App() {
   const allBots = useStore(botStore, (s) => s.bots);
   const hidden = useStore(botStore, (s) => s.hidden);
   const bots = allBots.filter((b) => !hidden.includes(b.id));
-  const { botId: activeId, open, tabs } = useStore(view, (s) => s);
+  const { botId: activeId, open } = useStore(view, (s) => s);
   const all = useCollection(chats);
   const busyChats = useStore(running, (s) => s.chats);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -83,7 +83,6 @@ export default function App() {
   }, [accentPref, bot.accent]);
 
   const keys = useRef({ bots, activeId, chatId, busy, home: true });
-  const stepTab = useRef((by: number) => void by);
 
   // Coming back to a Bot that was waiting (or to the window) answers its alert.
   useEffect(() => {
@@ -116,12 +115,9 @@ export default function App() {
       const primary = activeId === bots[0].id;
       const step = (by: number) => {
         const i = bots.findIndex((b) => b.id === activeId);
-        selectBot(bots[(i + by + bots.length) % bots.length].id);
+        pickBot(bots[(i + by + bots.length) % bots.length].id);
       };
-      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === "Tab") {
-        done();
-        stepTab.current(e.shiftKey ? -1 : 1);
-      } else if (e.metaKey && e.ctrlKey && e.code === "KeyS") {
+      if (e.metaKey && e.ctrlKey && e.code === "KeyS") {
         done();
         toggleRail();
       } else if (home && idle && !mod && !e.altKey && e.key === "Tab") {
@@ -176,7 +172,7 @@ export default function App() {
         const target = bots[Number(e.key) - 1];
         if (target) {
           done();
-          selectBot(target.id);
+          pickBot(target.id);
         }
       } else if (e.key.toLowerCase() === "d" && !e.shiftKey) {
         done();
@@ -206,25 +202,16 @@ export default function App() {
   );
   const previews = Object.fromEntries(bots.map((b) => [b.id, activity[b.id].text]));
 
-  const threadActions = {
-    threads: botChats,
-    tabs: tabs[activeId] ?? [],
+  const chatActions = {
+    chats: botChats,
     chatId,
-    onOpen: (id: string) => openChat(activeId, id),
-    onNew: () => openChat(activeId, undefined),
-    onClose: (id: string) => closeTab(activeId, id),
-    onArchive: (id: string, archived: boolean) => {
-      chats.update(id, { archived });
-      if (archived) closeTab(activeId, id);
+    mainId: mainChat(activeId)?.id,
+    onOpen: (id: string | undefined) => openChat(activeId, id),
+    onArchive: (id: string) => {
+      chats.update(id, { archived: true });
+      openChat(activeId, mainChat(activeId)?.id);
     },
     onRename: (id: string, title: string) => chats.update(id, { title }),
-  };
-  // Control Tab and Control Shift Tab step through the tabs, the new thread last.
-  stepTab.current = (by: number) => {
-    const list: (string | undefined)[] = (tabs[activeId] ?? []).filter((id) => botChats.some((c) => c.id === id && !c.archived));
-    if (!chatId) list.push(undefined);
-    if (list.length < 2) return;
-    openChat(activeId, list[(list.indexOf(chatId) + by + list.length) % list.length]);
   };
 
   // A reply in progress was built on the chat as it is.
@@ -273,13 +260,13 @@ export default function App() {
               home={home}
               rail={railOpen}
               previews={previews}
-              threads={threadActions}
-              onSelect={selectBot}
+              history={chatActions}
+              onSelect={pickBot}
               onToggleDetails={() => setDetailsOpen((o) => !o)}
             />
             <Transcript bot={bot} chatId={chatId} messages={messages} {...handlers} />
             <AnimatePresence>
-              {home && <Home bot={bot} bots={bots} crew={!railOpen} onSelect={selectBot} />}
+              {home && <Home bot={bot} bots={bots} crew={!railOpen} onSelect={pickBot} />}
             </AnimatePresence>
             <Composer
               bot={bot}
@@ -318,8 +305,8 @@ export default function App() {
       <RoutineDialog />
       <QuickAsk open={quickAskOpen} onOpenChange={(o) => ui.set({ quickAskOpen: o })} bot={bot} onSend={sendNow} />
       <ConnectAppsDialog />
-      <CreateBotDialog onCreated={selectBot} />
-      <DeleteBotDialog onDeleted={(id) => id === activeId && selectBot(bots[0].id)} />
+      <CreateBotDialog onCreated={pickBot} />
+      <DeleteBotDialog onDeleted={(id) => id === activeId && pickBot(bots[0].id)} />
     </ToastProvider>
   );
 }

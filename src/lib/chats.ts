@@ -94,6 +94,17 @@ export const updateQueue = (chatId: string, fn: (q: QueuedMessage[]) => QueuedMe
 /** When something last happened in a chat. */
 export const lastAt = (c: Chat) => c.messages[c.messages.length - 1]?.at ?? c.createdAt;
 
+/** A chat the person never wrote in: a routine's, or a task Mellon passed on. */
+export const isSideChat = (c: Chat) => !!c.routineId || (c.messages.some((m) => m.from) && c.messages.every((m) => m.role !== "user" || !!m.from));
+
+/** The conversation a Bot opens on: the one last used with the person, or
+ * whatever there is. */
+export function mainChat(botId: string): Chat | undefined {
+  const mine = chats.all().filter((c) => c.botId === botId && !c.archived && c.messages.length);
+  const latest = (list: Chat[]) => list.sort((a, b) => lastAt(b) - lastAt(a))[0];
+  return latest(mine.filter((c) => !isSideChat(c))) ?? latest(mine);
+}
+
 export type Found = { chat: Chat; message?: Message; snippet: string; at: number };
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
