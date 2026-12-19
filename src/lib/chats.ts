@@ -28,7 +28,7 @@ function settled(saved: Chat): Chat {
     held: !!c.queue?.length,
     messages: c.messages
       // A reply cut off by a quit is kept as far as it got.
-      .filter((m) => !(m.pending && !m.content && !m.questions?.length && !m.attachments?.length))
+      .filter((m) => !(m.pending && !m.content && !m.questions?.length && !m.apps?.length && !m.tasks?.length && !m.attachments?.length))
       .map((m) =>
         m.pending
           ? { ...m, pending: false, status: undefined, turns: undefined, questions: m.questions?.map((q) => (q.answers ? q : { ...q, closed: true })) }

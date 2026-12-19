@@ -23,6 +23,8 @@ import { messageEnter } from "../../lib/motion";
 import { TypingDots } from "../TypingDots";
 import { toast } from "../ui/Toast";
 import { AttachmentCard, ChartCard } from "./Attachments";
+import { AppCard } from "./AppCard";
+import { TaskCard } from "./TaskCard";
 import { QuestionCard } from "./QuestionCard";
 import { ACTION_BTN, ReactionChips, ReactionPicker } from "./Reactions";
 
@@ -157,6 +159,15 @@ export function MessageRow({
       </div>
     );
 
+  // Passed on by Mellon, so it isn't a bubble of the person.
+  if (m.from)
+    return (
+      <div id={`m-${m.id}`} className="scroll-mt-16 rounded-2xl bg-secondary px-4 py-3">
+        <p className="m-0 text-x13 text-ink-tertiary">Task from {m.from}</p>
+        <p className="selectable m-0 mt-1 text-x14 whitespace-pre-wrap text-ink-secondary">{m.content}</p>
+      </div>
+    );
+
   return (
     <motion.div
       {...messageEnter}
@@ -175,7 +186,7 @@ export function MessageRow({
       )}
       {isUser && files}
       <div
-        className={`flex max-w-full items-start gap-2 ${isUser ? "flex-row-reverse" : ""} ${m.questions?.length ? "w-full" : ""}`}
+        className={`flex max-w-full items-start gap-2 ${isUser ? "flex-row-reverse" : ""} ${m.questions?.length || m.apps?.length || m.tasks?.length ? "w-full" : ""}`}
       >
         {editing ? (
           <EditBubble
@@ -201,9 +212,13 @@ export function MessageRow({
             </div>
           )
         ) : (
-          <div className={`min-w-0 max-w-[640px] py-[7px] ${m.questions?.length ? "flex-1" : ""}`}>
+          <div className={`min-w-0 max-w-[640px] py-[7px] ${m.questions?.length || m.apps?.length || m.tasks?.length ? "flex-1" : ""}`}>
             {m.questions?.map((q, i) => (
               <QuestionCard key={i} q={q} index={i} messageId={m.id} chatId={chatId} />
+            ))}
+            {!!m.tasks?.length && <TaskCard tasks={m.tasks} />}
+            {m.apps?.map((a) => (
+              <AppCard key={a.url} card={a} botId={bot.id} />
             ))}
             {m.content && (
               <div className="prose-chat">

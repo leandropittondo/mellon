@@ -22,7 +22,7 @@ export function Transcript({
     shown.current = last?.id;
     if (landed && row && row.clientHeight > window.innerHeight - 250) row.scrollIntoView({ block: "start" });
     else end?.scrollIntoView({ block: "end" });
-  }, [chatId, messages.length, last?.content, last?.questions?.length]);
+  }, [chatId, messages.length, last?.content, last?.questions?.length, last?.apps?.length, last?.tasks?.length]);
 
   // A chart gets its height only once it is drawn: the end stays in view if it was.
   useEffect(() => {

@@ -6,7 +6,7 @@ import { type App, APPS, appById } from "./apps";
 import { needsOk, ask } from "./approvals";
 import type { Api } from "./api";
 import { botStore, ui, updateBot } from "./app";
-import type { Bot } from "./bots";
+import type { AppCard, Bot } from "./bots";
 import { createCollection } from "./db";
 import { call, isTauri } from "./tauri";
 
@@ -246,6 +246,15 @@ export const giveApps = (bot: Bot | undefined, ids: string[]) => {
   if (bot && bot.allApps === false) updateBot(bot.id, { accountIds: [...new Set([...(bot.accountIds ?? []), ...ids])] });
 };
 
+/** Two addresses of the same server, however they were typed. */
+export const sameAddress = (a: string, b: string) => {
+  try {
+    return new URL(a).toString() === new URL(b).toString();
+  } catch {
+    return a === b;
+  }
+};
+
 const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** Connects an app because the person asked the Bot to. They approve the
@@ -254,7 +263,7 @@ const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 export async function connectForBot(
   botId: string,
   input: { name: string; url: string },
-  { signal, waiting, signingIn }: { signal: AbortSignal; waiting: () => void; signingIn: (name: string) => void },
+  { signal, waiting, signingIn, card }: { signal: AbortSignal; waiting: () => void; signingIn: (name: string) => void; card: (app: AppCard) => void },
 ): Promise<{ ok: boolean; result: string }> {
   const bot = botStore.get().bots.find((b) => b.id === botId);
   const byName = APPS.find((a) => bare(a.name) === bare(input.name) || a.id === bare(input.name));
@@ -270,12 +279,13 @@ export async function connectForBot(
     app = APPS.find((a) => new URL(a.url).toString() === url);
   }
   if (!url) return { ok: false, result: "That app is not in the list. Find the address of its official MCP server, on its own site, and call again with the url." };
-  const had = connections.all().find((c) => new URL(c.url).toString() === url);
+  const had = connections.all().find((c) => sameAddress(c.url, url));
+  const name = had?.name ?? app?.name ?? (input.name.slice(0, 60) || new URL(url).hostname);
+  card({ name, url, appId: app?.id });
   if (had && !had.signedOut) {
     giveApps(bot, [had.id]);
     return { ok: true, result: `${had.name} is connected already. Use app_actions to see what it does.` };
   }
-  const name = had?.name ?? app?.name ?? (input.name.slice(0, 60) || new URL(url).hostname);
   const showForm = (needsClient?: boolean) =>
     ui.set({
       connectAppsOpen: true,

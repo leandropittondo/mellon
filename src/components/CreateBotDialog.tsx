@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { addBot, ui } from "../lib/app";
+import { addBot, botStore, moveToFolder, ui } from "../lib/app";
 import { AVATAR_COLORS, textOn , avatarTone } from "../lib/bots";
 import { useStore } from "../lib/store";
 import { AVATAR_SHAPES, AvatarShape } from "./BotAvatar";
@@ -18,7 +18,10 @@ export function CreateBotDialog({
   onCreated: (id: string) => void;
 }) {
   const open = useStore(ui, (s) => s.createBotOpen);
+  const group = useStore(ui, (s) => s.createBotIn);
+  const groupName = useStore(botStore, (s) => s.sections.find((g) => g.id === group)?.name);
   const [name, setName] = useState("");
+  const [role, setRole] = useState("");
   const [shape, setShape] = useState(() =>
     Math.floor(Math.random() * AVATAR_SHAPES.length),
   );
@@ -26,7 +29,7 @@ export function CreateBotDialog({
   const fill = AVATAR_COLORS[color];
 
   function close() {
-    ui.set({ createBotOpen: false });
+    ui.set({ createBotOpen: false, createBotIn: null });
   }
 
   function create() {
@@ -37,16 +40,19 @@ export function CreateBotDialog({
       accent: fill,
       accentText: textOn(fill),
       shape,
+      ...(role.trim() ? { description: role.trim() } : {}),
     });
+    if (group) moveToFolder(id, group);
     close();
     setName("");
+    setRole("");
     onCreated(id);
     toast(`${name.trim()} is ready`, { type: "success" });
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => ui.set({ createBotOpen: o })}>
-      <DialogHeader title="Create new Bot" />
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+      <DialogHeader title={groupName ? `New Bot in ${groupName}` : "Create new Bot"} />
       <DialogBody className="flex flex-col pb-1">
         <div
           className="flex h-[88px] items-center justify-center"
@@ -86,6 +92,18 @@ export function CreateBotDialog({
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
+          <label htmlFor="bot-role" className="mt-2.5 pl-1 text-x13 text-ink-secondary">
+            What it does
+          </label>
+          <TextInput
+            id="bot-role"
+            maxLength={160}
+            placeholder="Mellon uses this to pass it work"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+          />
+          {/* Return sends a form with two fields only when it has a button. */}
+          <button type="submit" hidden />
         </form>
         <span className="mt-4 mb-1.5 pl-1 text-x13 text-ink-secondary">
           Avatar
